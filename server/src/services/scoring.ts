@@ -1,0 +1,298 @@
+import { NEAR_MISS_MAX, NEAR_MISS_MIN } from '../config';
+import type {
+  BlockSurvey,
+  CaseItem,
+  CaseOutcome,
+  CaseResponse,
+  NasaTlxScores,
+  Participant,
+  Version,
+} from '../types';
+
+export function isNearMiss(maxFutureGlucose: number): boolean {
+  return maxFutureGlucose >= NEAR_MISS_MIN && maxFutureGlucose <= NEAR_MISS_MAX;
+}
+
+/**
+ * Determine whether the participant's Agree/Disagree response matches the outcome.
+ * - right_alert: glucose crossed 180 → "agree" is correct.
+ * - false_alarm: glucose stayed below 180 → "disagree" is correct.
+ * - missed_spike: low-risk alert where glucose still crossed 180 → "disagree" with the reassuring alert is correct.
+ */
+export function isDecisionCorrect(outcome: CaseOutcome, decision: 'agree' | 'disagree'): boolean {
+  if (outcome === 'right_alert') return decision === 'agree';
+  return decision === 'disagree';
+}
+
+export function computeNasaOverall(nasa: NasaTlxScores): number {
+  const sum =
+    nasa.mentalDemand +
+    nasa.physicalDemand +
+    nasa.temporalDemand +
+    nasa.performance +
+    nasa.effort +
+    nasa.frustration;
+  return Math.round((sum / 6) * 10) / 10;
+}
+
+export function computeTrustAverage(survey: BlockSurvey): number {
+  const { trustedAlerts, understoodReasons, enoughInfo } = survey.trust;
+  return Math.round(((trustedAlerts + understoodReasons + enoughInfo) / 3) * 100) / 100;
+}
+
+export interface VersionStats {
+  version: Version;
+  responsesCount: number;
+  correctCount: number;
+  accuracyPct: number;
+  agreeRatePct: number;
+  avgConfidence: number;
+  avgTimeSec: number;
+  nearMissCount: number;
+  nearMissFalseAlarmAgreePct: number;
+  avgTrust: number | null;
+  avgNasaTlx: number | null;
+  favouriteCount: number;
+  surveyCount: number;
+}
+
+export function buildAnalytics(
+  participants: Participant[],
+  cases: CaseItem[],
+  responses: CaseResponse[],
+  surveys: BlockSurvey[]
+) {
+  const caseMap = new Map(cases.map((c) => [c.caseId, c]));
+  const studyResponses = responses.filter((r) => !r.isPractice);
+
+  const byGroup: Record<1 | 2 | 3, number> = { 1: 0, 2: 0, 3: 0 };
+  for (const p of participants) {
+    byGroup[p.group] += 1;
+  }
+
+  const versions: Version[] = ['A', 'B', 'C'];
+  const versionStats: VersionStats[] = versions.map((version) => {
+    const vResponses = studyResponses.filter((r) => r.version === version);
+    const vSurveys = surveys.filter((s) => s.version === version);
+    const favCount = participants.filter((p) => p.favouriteVersion === version).length;
+
+    let correctCount = 0;
+    let agreeCount = 0;
+    let confSum = 0;
+    let timeSum = 0;
+    let nearMissCount = 0;
+    let nearMissAgree = 0;
+
+    for (const r of vResponses) {
+      const c = caseMap.get(r.caseId);
+      if (r.decision === 'agree') agreeCount += 1;
+      confSum += r.confidence;
+      timeSum += r.timeTakenMs;
+      if (c) {
+        if (isDecisionCorrect(c.outcome, r.decision)) correctCount += 1;
+        if (isNearMiss(c.maxFutureGlucose)) {
+          nearMissCount += 1;
+          if (r.decision === 'agree') nearMissAgree += 1;
+        }
+      }
+    }
+
+    const avgTrust =
+      vSurveys.length > 0
+        ? Math.round(
+            (vSurveys.reduce((acc, s) => acc + computeTrustAverage(s), 0) / vSurveys.length) * 100
+          ) / 100
+        : null;
+
+    const avgNasaTlx =
+      vSurveys.length > 0
+        ? Math.round(
+            (vSurveys.reduce((acc, s) => acc + computeNasaOverall(s.nasaTlx), 0) / vSurveys.length) *
+              10
+          ) / 10
+        : null;
+
+    return {
+      version,
+      responsesCount: vResponses.length,
+      correctCount,
+      accuracyPct: vResponses.length > 0 ? Math.round((correctCount / vResponses.length) * 1000) / 10 : 0,
+      agreeRatePct: vResponses.length > 0 ? Math.round((agreeCount / vResponses.length) * 1000) / 10 : 0,
+      avgConfidence: vResponses.length > 0 ? Math.round((confSum / vResponses.length) * 100) / 100 : 0,
+      avgTimeSec: vResponses.length > 0 ? Math.round((timeSum / vResponses.length / 1000) * 10) / 10 : 0,
+      nearMissCount,
+      nearMissFalseAlarmAgreePct:
+        nearMissCount > 0 ? Math.round((nearMissAgree / nearMissCount) * 1000) / 10 : 0,
+      avgTrust,
+      avgNasaTlx,
+      favouriteCount: favCount,
+      surveyCount: vSurveys.length,
+    };
+  });
+
+  const totalCorrect = studyResponses.reduce((acc, r) => {
+    const c = caseMap.get(r.caseId);
+    return acc + (c && isDecisionCorrect(c.outcome, r.decision) ? 1 : 0);
+  }, 0);
+
+  return {
+    totalParticipants: participants.length,
+    completedParticipants: participants.filter((p) => p.stage === 'done').length,
+    inProgressParticipants: participants.filter((p) => p.stage !== 'done').length,
+    byGroup,
+    totalStudyResponses: studyResponses.length,
+    overallAccuracyPct:
+      studyResponses.length > 0 ? Math.round((totalCorrect / studyResponses.length) * 1000) / 10 : 0,
+    versionStats,
+  };
+}
+
+function escapeCsv(value: unknown): string {
+  const str = value === undefined || value === null ? '' : String(value);
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function toCsv(headers: string[], rows: unknown[][]): string {
+  const lines = [headers.map(escapeCsv).join(',')];
+  for (const row of rows) {
+    lines.push(row.map(escapeCsv).join(','));
+  }
+  return lines.join('\r\n');
+}
+
+export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]): string {
+  const caseMap = new Map(cases.map((c) => [c.caseId, c]));
+  const headers = [
+    'participantId',
+    'group',
+    'isPractice',
+    'caseNumber',
+    'blockNumber',
+    'version',
+    'caseId',
+    'patientLabel',
+    'alertTime',
+    'riskDisplay',
+    'decision',
+    'confidence',
+    'timeTakenMs',
+    'outcome',
+    'maxFutureGlucose',
+    'isNearMiss',
+    'isCorrect',
+    'answeredAt',
+  ];
+
+  const rows = responses.map((r) => {
+    const c = caseMap.get(r.caseId);
+    const maxFuture = c?.maxFutureGlucose ?? '';
+    const nearMiss = c ? isNearMiss(c.maxFutureGlucose) : '';
+    const correct = c ? isDecisionCorrect(c.outcome, r.decision) : '';
+    return [
+      r.participantId,
+      r.group,
+      r.isPractice,
+      r.caseNumber,
+      r.blockNumber ?? '',
+      r.version,
+      r.caseId,
+      c?.patientLabel ?? '',
+      c?.alertTime ?? '',
+      c?.riskDisplay ?? '',
+      r.decision,
+      r.confidence,
+      r.timeTakenMs,
+      c?.outcome ?? '',
+      maxFuture,
+      nearMiss,
+      correct,
+      r.answeredAt,
+    ];
+  });
+
+  return toCsv(headers, rows);
+}
+
+export function buildParticipantsCsv(participants: Participant[], responses: CaseResponse[]): string {
+  const headers = [
+    'participantId',
+    'group',
+    'role',
+    'yearOfTraining',
+    'glucoseReadFrequency',
+    'stage',
+    'studyCasesAnswered',
+    'favouriteBlock',
+    'favouriteVersion',
+    'favouriteReason',
+    'startedAt',
+    'completedAt',
+  ];
+
+  const rows = participants.map((p) => {
+    const count = responses.filter((r) => r.participantId === p.participantId && !r.isPractice).length;
+    return [
+      p.participantId,
+      p.group,
+      p.about?.role ?? '',
+      p.about?.yearOfTraining ?? '',
+      p.about?.glucoseReadFrequency ?? '',
+      p.stage,
+      count,
+      p.favouriteBlock ?? '',
+      p.favouriteVersion ?? '',
+      p.favouriteReason ?? '',
+      p.startedAt,
+      p.completedAt ?? '',
+    ];
+  });
+
+  return toCsv(headers, rows);
+}
+
+export function buildSurveysCsv(surveys: BlockSurvey[]): string {
+  const headers = [
+    'participantId',
+    'group',
+    'blockNumber',
+    'version',
+    'trust_trustedAlerts',
+    'trust_understoodReasons',
+    'trust_enoughInfo',
+    'trust_average',
+    'nasa_mentalDemand',
+    'nasa_physicalDemand',
+    'nasa_temporalDemand',
+    'nasa_performance',
+    'nasa_effort',
+    'nasa_frustration',
+    'nasa_overall',
+    'timeTakenMs',
+    'submittedAt',
+  ];
+
+  const rows = surveys.map((s) => [
+    s.participantId,
+    s.group,
+    s.blockNumber,
+    s.version,
+    s.trust.trustedAlerts,
+    s.trust.understoodReasons,
+    s.trust.enoughInfo,
+    computeTrustAverage(s),
+    s.nasaTlx.mentalDemand,
+    s.nasaTlx.physicalDemand,
+    s.nasaTlx.temporalDemand,
+    s.nasaTlx.performance,
+    s.nasaTlx.effort,
+    s.nasaTlx.frustration,
+    computeNasaOverall(s.nasaTlx),
+    s.timeTakenMs,
+    s.submittedAt,
+  ]);
+
+  return toCsv(headers, rows);
+}

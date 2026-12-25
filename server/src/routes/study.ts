@@ -1,0 +1,469 @@
+import crypto from 'crypto';
+import { Router, type Request, type Response } from 'express';
+import {
+  CASES_PER_BLOCK,
+  TOTAL_PRACTICE_CASES,
+  TOTAL_STUDY_CASES,
+  getBlockForCaseNumber,
+  getVersionForBlock,
+} from '../config';
+import { store } from '../db/store';
+import type {
+  BlockSurvey,
+  CaseItem,
+  GroupNumber,
+  Participant,
+  ParticipantCasePayload,
+  Version,
+} from '../types';
+
+export const studyRouter = Router();
+
+/**
+ * Strict projection: strips ALL hidden scoring fields (outcome, maxFutureGlucose,
+ * fairStudyCase, researcherNote) and includes ONLY the panels allowed for `version`.
+ * Also omits the A/B/C label so participants never see which version they are in.
+ */
+function toParticipantCasePayload(
+  item: CaseItem,
+  version: Version,
+  displayNumber: number,
+  totalInPhase: number
+): ParticipantCasePayload {
+  const showWhyPanel = version === 'B' || version === 'C';
+  const showEvidencePanels = version === 'C';
+
+  const payload: ParticipantCasePayload = {
+    caseId: item.caseId,
+    isPractice: item.isPractice,
+    displayNumber,
+    totalInPhase,
+    patientLabel: item.patientLabel,
+    alertTime: item.alertTime,
+    riskDisplay: item.riskDisplay,
+    glucoseHistory: item.glucoseHistory,
+    showWhyPanel,
+    showEvidencePanels,
+  };
+
+  if (showWhyPanel) {
+    payload.topReasons = item.topReasons.slice(0, 3);
+  }
+  if (showEvidencePanels) {
+    payload.usualDays = item.usualDays;
+    payload.trackRecord = item.trackRecord;
+    payload.cannotConclude = item.cannotConclude;
+  }
+
+  return payload;
+}
+
+/**
+ * Safe participant view sent to browser (hides session-internal version ordering).
+ */
+function toPublicParticipant(p: Participant) {
+  return {
+    participantId: p.participantId,
+    group: p.group,
+    stage: p.stage,
+    about: p.about,
+    practiceIndex: p.practiceIndex,
+    caseNumber: p.caseNumber,
+    currentSurveyBlock: p.currentSurveyBlock,
+    totalPractice: TOTAL_PRACTICE_CASES,
+    totalCases: TOTAL_STUDY_CASES,
+    completedAt: p.completedAt,
+    favouriteBlock: p.favouriteBlock,
+  };
+}
+
+/**
+ * Helper to load the current active screen payload for a participant.
+ */
+async function buildSessionState(p: Participant) {
+  let currentCase: ParticipantCasePayload | null = null;
+  let blockSummaryForFinal: { blockNumber: 1 | 2 | 3; caseRange: string; description: string }[] | undefined;
+
+  if (p.stage === 'practice') {
+    const practiceCases = await store.getCases({ isPractice: true });
+    const item = practiceCases[p.practiceIndex];
+    if (item) {
+      const version: Version =
+        item.practiceVersion ?? (['A', 'B', 'C'][p.practiceIndex % 3] as Version);
+      currentCase = toParticipantCasePayload(
+        item,
+        version,
+        p.practiceIndex + 1,
+        Math.min(practiceCases.length, TOTAL_PRACTICE_CASES)
+      );
+    }
+  } else if (p.stage === 'cases') {
+    const studyCases = await store.getCases({ isPractice: false });
+    const item = studyCases[p.caseNumber - 1];
+    if (item) {
+      const block = getBlockForCaseNumber(p.caseNumber);
+      const version = getVersionForBlock(p.group, block);
+      currentCase = toParticipantCasePayload(item, version, p.caseNumber, TOTAL_STUDY_CASES);
+    }
+  } else if (p.stage === 'final') {
+    // Plain-word descriptions referencing each section order (NO A/B/C labels revealed!)
+    const describe = (v: Version) => {
+      if (v === 'A') return 'Alert and glucose chart only';
+      if (v === 'B') return 'Alert, glucose chart, and "Why the AI warned"';
+      return 'Alert, glucose chart, "Why the AI warned", plus usual days, track record, and data limits';
+    };
+    blockSummaryForFinal = ([1, 2, 3] as const).map((block) => ({
+      blockNumber: block,
+      caseRange:
+        block === 1 ? 'Cases 1–5' : block === 2 ? 'Cases 6–10' : 'Cases 11–15',
+      description: describe(getVersionForBlock(p.group, block)),
+    }));
+  }
+
+  return {
+    participant: toPublicParticipant(p),
+    currentCase,
+    blockOptions: blockSummaryForFinal,
+  };
+}
+
+function getSessionToken(req: Request): string {
+  const header = req.headers['x-session-token'];
+  if (typeof header === 'string' && header.trim()) return header.trim();
+  const queryToken = req.query.token;
+  if (typeof queryToken === 'string' && queryToken.trim()) return queryToken.trim();
+  return '';
+}
+
+async function requireParticipant(req: Request, res: Response): Promise<Participant | null> {
+  const token = getSessionToken(req);
+  if (!token) {
+    res.status(401).json({ error: 'Missing participant session token.' });
+    return null;
+  }
+  const participant = await store.getParticipantByToken(token);
+  if (!participant) {
+    res.status(404).json({ error: 'Participant session not found.' });
+    return null;
+  }
+  return participant;
+}
+
+/**
+ * POST /api/study/start
+ * Creates a new anonymous participant after consent ("I agree").
+ * Auto-assigns participant ID (P01, P02, ...) and counterbalanced group (1, 2, or 3).
+ */
+studyRouter.post('/start', async (_req: Request, res: Response) => {
+  try {
+    const num = await store.getNextParticipantNumber();
+    const participantId = `P${String(num).padStart(2, '0')}`;
+    const group = (((num - 1) % 3) + 1) as GroupNumber;
+    const now = new Date().toISOString();
+    const sessionToken = crypto.randomBytes(24).toString('hex');
+
+    const participant: Participant = {
+      participantId,
+      participantNum: num,
+      sessionToken,
+      group,
+      consentedAt: now,
+      stage: 'about',
+      practiceIndex: 0,
+      caseNumber: 1,
+      currentSurveyBlock: null,
+      startedAt: now,
+    };
+
+    await store.createParticipant(participant);
+    const state = await buildSessionState(participant);
+    res.status(201).json({ sessionToken, ...state });
+  } catch (err) {
+    console.error('[study/start]', err);
+    res.status(500).json({ error: 'Could not start study session.' });
+  }
+});
+
+/**
+ * GET /api/study/session
+ * Resumes the participant's exact current screen on refresh.
+ */
+studyRouter.get('/session', async (req: Request, res: Response) => {
+  const p = await requireParticipant(req, res);
+  if (!p) return;
+  try {
+    const state = await buildSessionState(p);
+    res.json(state);
+  } catch (err) {
+    console.error('[study/session]', err);
+    res.status(500).json({ error: 'Could not load study session.' });
+  }
+});
+
+/**
+ * POST /api/study/about
+ * Saves role, year of training, and how often they read glucose data.
+ */
+studyRouter.post('/about', async (req: Request, res: Response) => {
+  const p = await requireParticipant(req, res);
+  if (!p) return;
+
+  const { role, yearOfTraining, glucoseReadFrequency } = req.body ?? {};
+  if (!role || !yearOfTraining || !glucoseReadFrequency) {
+    res.status(400).json({ error: 'Please complete all three background questions.' });
+    return;
+  }
+
+  const updated = await store.updateParticipant(p.participantId, {
+    about: {
+      role: String(role).trim().slice(0, 120),
+      yearOfTraining: String(yearOfTraining).trim().slice(0, 120),
+      glucoseReadFrequency: String(glucoseReadFrequency).trim().slice(0, 120),
+    },
+    stage: 'practice_intro',
+  });
+
+  if (!updated) {
+    res.status(404).json({ error: 'Participant not found.' });
+    return;
+  }
+  const state = await buildSessionState(updated);
+  res.json(state);
+});
+
+/**
+ * POST /api/study/begin-practice
+ * Moves from practice intro screen into Practice 1 of 3.
+ */
+studyRouter.post('/begin-practice', async (req: Request, res: Response) => {
+  const p = await requireParticipant(req, res);
+  if (!p) return;
+
+  const updated = await store.updateParticipant(p.participantId, {
+    stage: 'practice',
+    practiceIndex: 0,
+  });
+  if (!updated) {
+    res.status(404).json({ error: 'Participant not found.' });
+    return;
+  }
+  const state = await buildSessionState(updated);
+  res.json(state);
+});
+
+/**
+ * POST /api/study/answer
+ * Saves Agree/Disagree, confidence (1–5), and time taken (ms) for current case or practice case.
+ */
+studyRouter.post('/answer', async (req: Request, res: Response) => {
+  const p = await requireParticipant(req, res);
+  if (!p) return;
+
+  const { caseId, decision, confidence, timeTakenMs } = req.body ?? {};
+  if (decision !== 'agree' && decision !== 'disagree') {
+    res.status(400).json({ error: 'Decision must be "agree" or "disagree".' });
+    return;
+  }
+  const confNum = Number(confidence);
+  if (!Number.isInteger(confNum) || confNum < 1 || confNum > 5) {
+    res.status(400).json({ error: 'Confidence must be an integer from 1 to 5.' });
+    return;
+  }
+  const elapsed = Math.max(0, Math.round(Number(timeTakenMs) || 0));
+
+  if (p.stage === 'practice') {
+    const practiceCases = await store.getCases({ isPractice: true });
+    const current = practiceCases[p.practiceIndex];
+    if (!current || current.caseId !== caseId) {
+      res.status(409).json({ error: 'Case mismatch. Refreshing your current step.' });
+      return;
+    }
+    const version: Version =
+      current.practiceVersion ?? (['A', 'B', 'C'][p.practiceIndex % 3] as Version);
+
+    await store.saveResponse({
+      id: `${p.participantId}-practice-${p.practiceIndex + 1}`,
+      participantId: p.participantId,
+      group: p.group,
+      caseId: current.caseId,
+      isPractice: true,
+      caseNumber: p.practiceIndex + 1,
+      blockNumber: null,
+      version,
+      decision,
+      confidence: confNum as 1 | 2 | 3 | 4 | 5,
+      timeTakenMs: elapsed,
+      answeredAt: new Date().toISOString(),
+    });
+
+    const nextIdx = p.practiceIndex + 1;
+    const donePractice = nextIdx >= Math.min(practiceCases.length, TOTAL_PRACTICE_CASES);
+    const updated = await store.updateParticipant(
+      p.participantId,
+      donePractice
+        ? { stage: 'cases', practiceIndex: nextIdx, caseNumber: 1 }
+        : { practiceIndex: nextIdx }
+    );
+    const state = await buildSessionState(updated!);
+    res.json(state);
+    return;
+  }
+
+  if (p.stage === 'cases') {
+    const studyCases = await store.getCases({ isPractice: false });
+    const current = studyCases[p.caseNumber - 1];
+    if (!current || current.caseId !== caseId) {
+      res.status(409).json({ error: 'Case mismatch. Refreshing your current step.' });
+      return;
+    }
+    const block = getBlockForCaseNumber(p.caseNumber);
+    const version = getVersionForBlock(p.group, block);
+
+    await store.saveResponse({
+      id: `${p.participantId}-case-${p.caseNumber}`,
+      participantId: p.participantId,
+      group: p.group,
+      caseId: current.caseId,
+      isPractice: false,
+      caseNumber: p.caseNumber,
+      blockNumber: block,
+      version,
+      decision,
+      confidence: confNum as 1 | 2 | 3 | 4 | 5,
+      timeTakenMs: elapsed,
+      answeredAt: new Date().toISOString(),
+    });
+
+    const isEndOfBlock = p.caseNumber % CASES_PER_BLOCK === 0;
+    const patch: Partial<Participant> = isEndOfBlock
+      ? { stage: 'survey', currentSurveyBlock: block }
+      : { caseNumber: p.caseNumber + 1 };
+
+    const updated = await store.updateParticipant(p.participantId, patch);
+    const state = await buildSessionState(updated!);
+    res.json(state);
+    return;
+  }
+
+  res.status(400).json({ error: 'Not currently on a case screen.' });
+});
+
+/**
+ * POST /api/study/survey
+ * Saves the 3 trust questions (1–5) and NASA-TLX (0–100) after each block of 5 cases.
+ */
+studyRouter.post('/survey', async (req: Request, res: Response) => {
+  const p = await requireParticipant(req, res);
+  if (!p) return;
+
+  if (p.stage !== 'survey' || !p.currentSurveyBlock) {
+    res.status(400).json({ error: 'Not currently on a post-section survey screen.' });
+    return;
+  }
+
+  const { trust, nasaTlx, timeTakenMs } = req.body ?? {};
+  const validTrust = (v: unknown) => {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1 && n <= 5;
+  };
+  const validTlx = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= 100;
+  };
+
+  if (
+    !trust ||
+    !validTrust(trust.trustedAlerts) ||
+    !validTrust(trust.understoodReasons) ||
+    !validTrust(trust.enoughInfo)
+  ) {
+    res.status(400).json({ error: 'Please answer all 3 trust questions (1–5).' });
+    return;
+  }
+
+  if (
+    !nasaTlx ||
+    !validTlx(nasaTlx.mentalDemand) ||
+    !validTlx(nasaTlx.physicalDemand) ||
+    !validTlx(nasaTlx.temporalDemand) ||
+    !validTlx(nasaTlx.performance) ||
+    !validTlx(nasaTlx.effort) ||
+    !validTlx(nasaTlx.frustration)
+  ) {
+    res.status(400).json({ error: 'Please complete all 6 NASA-TLX workload ratings (0–100).' });
+    return;
+  }
+
+  const block = p.currentSurveyBlock;
+  const version = getVersionForBlock(p.group, block);
+
+  const survey: BlockSurvey = {
+    id: `${p.participantId}-block-${block}`,
+    participantId: p.participantId,
+    group: p.group,
+    blockNumber: block,
+    version,
+    trust: {
+      trustedAlerts: Number(trust.trustedAlerts),
+      understoodReasons: Number(trust.understoodReasons),
+      enoughInfo: Number(trust.enoughInfo),
+    },
+    nasaTlx: {
+      mentalDemand: Math.round(Number(nasaTlx.mentalDemand)),
+      physicalDemand: Math.round(Number(nasaTlx.physicalDemand)),
+      temporalDemand: Math.round(Number(nasaTlx.temporalDemand)),
+      performance: Math.round(Number(nasaTlx.performance)),
+      effort: Math.round(Number(nasaTlx.effort)),
+      frustration: Math.round(Number(nasaTlx.frustration)),
+    },
+    timeTakenMs: Math.max(0, Math.round(Number(timeTakenMs) || 0)),
+    submittedAt: new Date().toISOString(),
+  };
+
+  await store.saveSurvey(survey);
+
+  const nextPatch: Partial<Participant> =
+    block === 3
+      ? { stage: 'final', currentSurveyBlock: null }
+      : { stage: 'cases', currentSurveyBlock: null, caseNumber: block * CASES_PER_BLOCK + 1 };
+
+  const updated = await store.updateParticipant(p.participantId, nextPatch);
+  const state = await buildSessionState(updated!);
+  res.json(state);
+});
+
+/**
+ * POST /api/study/finish
+ * Saves favourite version (selected by block number so participant never sees A/B/C) and completes study.
+ */
+studyRouter.post('/finish', async (req: Request, res: Response) => {
+  const p = await requireParticipant(req, res);
+  if (!p) return;
+
+  if (p.stage !== 'final') {
+    res.status(400).json({ error: 'Not currently on the final screen.' });
+    return;
+  }
+
+  const blockNum = Number(req.body?.favouriteBlock);
+  if (blockNum !== 1 && blockNum !== 2 && blockNum !== 3) {
+    res.status(400).json({ error: 'Please choose your favourite section.' });
+    return;
+  }
+
+  const reason = typeof req.body?.favouriteReason === 'string'
+    ? req.body.favouriteReason.trim().slice(0, 1000)
+    : undefined;
+
+  const favouriteVersion = getVersionForBlock(p.group, blockNum);
+  const updated = await store.updateParticipant(p.participantId, {
+    favouriteBlock: blockNum,
+    favouriteVersion,
+    favouriteReason: reason,
+    stage: 'done',
+    completedAt: new Date().toISOString(),
+  });
+
+  const state = await buildSessionState(updated!);
+  res.json(state);
+});

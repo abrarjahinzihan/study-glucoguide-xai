@@ -1,0 +1,18 @@
+{
+  "name": "glucoguide-xai-study",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clinical AI user study website (study.glucoguide-xai) built with MERN + TypeScript",
+  "scripts": {
+    "dev": "concurrently -n server,client -c teal,blue \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "build": "npm run build --prefix server && npm run build --prefix client",
+    "start": "npm run start --prefix server",
+    "seed": "npm run seed --prefix server",
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

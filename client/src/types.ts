@@ -1,0 +1,199 @@
+export type StudyStage =
+  | 'consent'
+  | 'about'
+  | 'practice_intro'
+  | 'practice'
+  | 'cases'
+  | 'survey'
+  | 'final'
+  | 'done';
+
+export interface GlucosePoint {
+  time: string;
+  glucose: number;
+}
+
+export interface ShapReason {
+  direction: 'up' | 'down';
+  text: string;
+}
+
+/** Safe participant-facing case payload (no hidden outcomes, no A/B/C label). */
+export interface ParticipantCasePayload {
+  caseId: string;
+  isPractice: boolean;
+  displayNumber: number;
+  totalInPhase: number;
+  patientLabel: string;
+  alertTime: string;
+  riskDisplay: string;
+  glucoseHistory: GlucosePoint[];
+  topReasons?: ShapReason[];
+  usualDays?: string[];
+  trackRecord?: string;
+  cannotConclude?: string;
+  showWhyPanel: boolean;
+  showEvidencePanels: boolean;
+}
+
+export interface PublicParticipant {
+  participantId: string;
+  group: 1 | 2 | 3;
+  stage: StudyStage;
+  about?: {
+    role: string;
+    yearOfTraining: string;
+    glucoseReadFrequency: string;
+  };
+  practiceIndex: number;
+  caseNumber: number;
+  currentSurveyBlock: 1 | 2 | 3 | null;
+  totalPractice: number;
+  totalCases: number;
+  completedAt?: string;
+  favouriteBlock?: 1 | 2 | 3;
+}
+
+export interface BlockOption {
+  blockNumber: 1 | 2 | 3;
+  caseRange: string;
+  description: string;
+}
+
+export interface SessionState {
+  sessionToken?: string;
+  participant: PublicParticipant;
+  currentCase: ParticipantCasePayload | null;
+  blockOptions?: BlockOption[];
+}
+
+export interface TrustScores {
+  trustedAlerts: number;
+  understoodReasons: number;
+  enoughInfo: number;
+}
+
+export interface NasaTlxScores {
+  mentalDemand: number;
+  physicalDemand: number;
+  temporalDemand: number;
+  performance: number;
+  effort: number;
+  frustration: number;
+}
+
+// --- Researcher Admin types ---
+export type Version = 'A' | 'B' | 'C';
+export type CaseOutcome = 'right_alert' | 'false_alarm' | 'missed_spike';
+
+export interface VersionStats {
+  version: Version;
+  responsesCount: number;
+  correctCount: number;
+  accuracyPct: number;
+  agreeRatePct: number;
+  avgConfidence: number;
+  avgTimeSec: number;
+  nearMissCount: number;
+  nearMissFalseAlarmAgreePct: number;
+  avgTrust: number | null;
+  avgNasaTlx: number | null;
+  favouriteCount: number;
+  surveyCount: number;
+}
+
+export interface AdminParticipantSummary {
+  participantId: string;
+  group: 1 | 2 | 3;
+  stage: StudyStage;
+  about?: {
+    role: string;
+    yearOfTraining: string;
+    glucoseReadFrequency: string;
+  };
+  studyCasesAnswered: number;
+  accuracyPct: number | null;
+  surveysCompleted: number;
+  favouriteVersion: Version | null;
+  favouriteReason: string;
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export interface AdminOverview {
+  storageMode: 'mongodb' | 'local-json';
+  caseCounts: {
+    total: number;
+    practice: number;
+    study: number;
+  };
+  analytics: {
+    totalParticipants: number;
+    completedParticipants: number;
+    inProgressParticipants: number;
+    byGroup: Record<'1' | '2' | '3', number>;
+    totalStudyResponses: number;
+    overallAccuracyPct: number;
+    versionStats: VersionStats[];
+  };
+  participants: AdminParticipantSummary[];
+}
+
+export interface AdminCaseItem {
+  caseId: string;
+  isPractice: boolean;
+  orderIndex: number;
+  practiceVersion?: Version;
+  patientLabel: string;
+  alertTime: string;
+  riskDisplay: string;
+  glucoseHistory: GlucosePoint[];
+  topReasons: ShapReason[];
+  usualDays: string[];
+  trackRecord: string;
+  cannotConclude: string;
+  outcome: CaseOutcome;
+  maxFutureGlucose: number;
+  fairStudyCase: boolean;
+  isNearMiss: boolean;
+  researcherNote?: string;
+}
+
+export interface AdminParticipantDetail {
+  participant: PublicParticipant & {
+    favouriteVersion?: Version;
+    favouriteReason?: string;
+    startedAt: string;
+    completedAt?: string;
+  };
+  responses: Array<{
+    id: string;
+    isPractice: boolean;
+    caseNumber: number;
+    blockNumber: 1 | 2 | 3 | null;
+    version: Version;
+    caseId: string;
+    patientLabel: string;
+    alertTime: string;
+    riskDisplay: string;
+    decision: 'agree' | 'disagree';
+    confidence: number;
+    timeTakenMs: number;
+    outcome: CaseOutcome;
+    maxFutureGlucose: number | null;
+    isNearMiss: boolean;
+    isCorrect: boolean;
+    answeredAt: string;
+  }>;
+  surveys: Array<{
+    id: string;
+    blockNumber: 1 | 2 | 3;
+    version: Version;
+    trust: TrustScores;
+    trustAverage: number;
+    nasaTlx: NasaTlxScores;
+    nasaOverall: number;
+    timeTakenMs: number;
+    submittedAt: string;
+  }>;
+}

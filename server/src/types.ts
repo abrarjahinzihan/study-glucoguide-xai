@@ -1,0 +1,160 @@
+export type Version = 'A' | 'B' | 'C';
+export type GroupNumber = 1 | 2 | 3;
+export type CaseOutcome = 'right_alert' | 'false_alarm' | 'missed_spike';
+export type ReasonDirection = 'up' | 'down';
+
+export interface GlucosePoint {
+  time: string; // e.g. "15:50"
+  glucose: number; // mg/dL
+}
+
+export interface ShapReason {
+  direction: ReasonDirection;
+  text: string;
+}
+
+/**
+ * Full case item stored in the database (includes hidden scoring fields).
+ * NEVER return this directly from public participant endpoints.
+ */
+export interface CaseItem {
+  caseId: string;
+  isPractice: boolean;
+  /** For practice cases: 1..3. For study cases: 1..15 */
+  orderIndex: number;
+  /** For practice cases, fixed version A/B/C so participants see one of each. */
+  practiceVersion?: Version;
+  /** Anonymized label shown on screen, e.g. "Patient 02" */
+  patientLabel: string;
+  /** Alert time shown on screen, e.g. "17:20" */
+  alertTime: string;
+  /** Plain-word risk display from alerts.csv (risk_display), e.g. "about 30%" */
+  riskDisplay: string;
+  /** Last 90 minutes before alert (inclusive of "now"), 5-min steps */
+  glucoseHistory: GlucosePoint[];
+  /** Top 3 reasons from shap_reasons.csv / alerts.csv (top_reasons) */
+  topReasons: ShapReason[];
+  /** Normal days summary from patient file + day_flags.csv */
+  usualDays: string[];
+  /** Reliability badge from patient_reliability.csv (badge_text) */
+  trackRecord: string;
+  /** Data completeness note from data_completeness.csv (cannot_conclude) */
+  cannotConclude: string;
+
+  // --- Hidden scoring fields (NEVER sent to participants) ---
+  outcome: CaseOutcome;
+  maxFutureGlucose: number;
+  fairStudyCase: boolean;
+  /** Optional internal note for researcher only */
+  researcherNote?: string;
+}
+
+/**
+ * Safe case projection sent to participants.
+ * Strips all hidden fields AND only includes panels allowed for the assigned version.
+ */
+export interface ParticipantCasePayload {
+  caseId: string;
+  isPractice: boolean;
+  displayNumber: number;
+  totalInPhase: number;
+  patientLabel: string;
+  alertTime: string;
+  riskDisplay: string;
+  glucoseHistory: GlucosePoint[];
+  /** Present only for Version B and C */
+  topReasons?: ShapReason[];
+  /** Present only for Version C */
+  usualDays?: string[];
+  /** Present only for Version C */
+  trackRecord?: string;
+  /** Present only for Version C */
+  cannotConclude?: string;
+  /** Layout control flags (so client renders exact layout without displaying A/B/C label) */
+  showWhyPanel: boolean;
+  showEvidencePanels: boolean;
+}
+
+export type StudyStage =
+  | 'consent'
+  | 'about'
+  | 'practice_intro'
+  | 'practice'
+  | 'cases'
+  | 'survey'
+  | 'final'
+  | 'done';
+
+export interface ParticipantAbout {
+  role: string;
+  yearOfTraining: string;
+  glucoseReadFrequency: string;
+}
+
+export interface Participant {
+  participantId: string; // e.g. "P05"
+  participantNum: number; // e.g. 5
+  sessionToken: string; // opaque token stored in browser to resume safely
+  group: GroupNumber;
+  consentedAt: string;
+  about?: ParticipantAbout;
+  stage: StudyStage;
+  practiceIndex: number; // 0..2
+  caseNumber: number; // 1..15
+  currentSurveyBlock: 1 | 2 | 3 | null;
+  favouriteBlock?: 1 | 2 | 3;
+  favouriteVersion?: Version;
+  favouriteReason?: string;
+  startedAt: string;
+  completedAt?: string;
+}
+
+export interface CaseResponse {
+  id: string;
+  participantId: string;
+  group: GroupNumber;
+  caseId: string;
+  isPractice: boolean;
+  caseNumber: number; // 1..3 for practice, 1..15 for study
+  blockNumber: 1 | 2 | 3 | null; // null for practice
+  version: Version;
+  decision: 'agree' | 'disagree';
+  confidence: 1 | 2 | 3 | 4 | 5;
+  timeTakenMs: number;
+  answeredAt: string;
+}
+
+export interface NasaTlxScores {
+  mentalDemand: number; // 0..100
+  physicalDemand: number; // 0..100
+  temporalDemand: number; // 0..100
+  performance: number; // 0..100
+  effort: number; // 0..100
+  frustration: number; // 0..100
+}
+
+export interface TrustScores {
+  trustedAlerts: number; // 1..5
+  understoodReasons: number; // 1..5
+  enoughInfo: number; // 1..5
+}
+
+export interface BlockSurvey {
+  id: string;
+  participantId: string;
+  group: GroupNumber;
+  blockNumber: 1 | 2 | 3;
+  version: Version;
+  trust: TrustScores;
+  nasaTlx: NasaTlxScores;
+  timeTakenMs: number;
+  submittedAt: string;
+}
+
+export interface DatabaseSnapshot {
+  nextParticipantNum: number;
+  cases: CaseItem[];
+  participants: Participant[];
+  responses: CaseResponse[];
+  surveys: BlockSurvey[];
+}
