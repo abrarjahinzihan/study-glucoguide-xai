@@ -2,6 +2,11 @@
 
 Full-stack **MERN + TypeScript** clinical AI user study website prepared from the HUPA-UCM dataset and v1.2 model results specification.
 
+## Live Website
+
+- **Participant Study:** https://study-glucoguide-xai.onrender.com
+- **Researcher Dashboard:** https://study-glucoguide-xai.onrender.com/admin
+
 ## What’s included
 
 - **Participant Study Flow** (`/`)
