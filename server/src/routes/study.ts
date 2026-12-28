@@ -19,6 +19,42 @@ import type {
 
 export const studyRouter = Router();
 
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(0, i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Shuffles case order INSIDE each block of 5 cases (1-5, 6-10, 11-15)
+ * so every participant sees the same 5 cases per block in randomized order.
+ */
+function buildShuffledCaseOrder(studyCases: CaseItem[]): string[] {
+  const ids = studyCases.map((c) => c.caseId);
+  const result: string[] = [];
+  for (let start = 0; start < ids.length; start += CASES_PER_BLOCK) {
+    const slice = ids.slice(start, start + CASES_PER_BLOCK);
+    result.push(...shuffleArray(slice));
+  }
+  return result;
+}
+
+function resolveStudyCaseForNumber(
+  studyCases: CaseItem[],
+  participant: Participant,
+  caseNumber: number
+): CaseItem | undefined {
+  const caseId = participant.caseOrder?.[caseNumber - 1];
+  if (caseId) {
+    const found = studyCases.find((c) => c.caseId === caseId);
+    if (found) return found;
+  }
+  return studyCases[caseNumber - 1];
+}
+
 /**
  * Strict projection: strips ALL hidden scoring fields (outcome, maxFutureGlucose,
  * fairStudyCase, researcherNote) and includes ONLY the panels allowed for `version`.
@@ -32,6 +68,10 @@ function toParticipantCasePayload(
 ): ParticipantCasePayload {
   const showWhyPanel = version === 'B' || version === 'C';
   const showEvidencePanels = version === 'C';
+  const isLowRiskNoAlert =
+    item.outcome === 'missed_spike' ||
+    item.riskDisplay.toLowerCase().includes('no alert') ||
+    item.riskDisplay.toLowerCase().includes('under 10%');
 
   const payload: ParticipantCasePayload = {
     caseId: item.caseId,
@@ -40,10 +80,11 @@ function toParticipantCasePayload(
     totalInPhase,
     patientLabel: item.patientLabel,
     alertTime: item.alertTime,
-    riskDisplay: item.riskDisplay,
+    riskDisplay: isLowRiskNoAlert ? 'No alert: low risk (under 10%)' : item.riskDisplay,
     glucoseHistory: item.glucoseHistory,
     showWhyPanel,
     showEvidencePanels,
+    isLowRiskNoAlert,
   };
 
   if (showWhyPanel) {
@@ -99,7 +140,7 @@ async function buildSessionState(p: Participant) {
     }
   } else if (p.stage === 'cases') {
     const studyCases = await store.getCases({ isPractice: false });
-    const item = studyCases[p.caseNumber - 1];
+    const item = resolveStudyCaseForNumber(studyCases, p, p.caseNumber);
     if (item) {
       const block = getBlockForCaseNumber(p.caseNumber);
       const version = getVersionForBlock(p.group, block);
@@ -162,6 +203,9 @@ studyRouter.post('/start', async (_req: Request, res: Response) => {
     const now = new Date().toISOString();
     const sessionToken = crypto.randomBytes(24).toString('hex');
 
+    const studyCases = await store.getCases({ isPractice: false });
+    const caseOrder = buildShuffledCaseOrder(studyCases);
+
     const participant: Participant = {
       participantId,
       participantNum: num,
@@ -171,6 +215,7 @@ studyRouter.post('/start', async (_req: Request, res: Response) => {
       stage: 'about',
       practiceIndex: 0,
       caseNumber: 1,
+      caseOrder,
       currentSurveyBlock: null,
       startedAt: now,
     };
@@ -311,7 +356,7 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
 
   if (p.stage === 'cases') {
     const studyCases = await store.getCases({ isPractice: false });
-    const current = studyCases[p.caseNumber - 1];
+    const current = resolveStudyCaseForNumber(studyCases, p, p.caseNumber);
     if (!current || current.caseId !== caseId) {
       res.status(409).json({ error: 'Case mismatch. Refreshing your current step.' });
       return;

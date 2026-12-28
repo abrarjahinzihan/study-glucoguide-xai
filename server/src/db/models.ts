@@ -68,6 +68,7 @@ const ParticipantSchema = new Schema<Participant & Document>(
     },
     practiceIndex: { type: Number, required: true, default: 0 },
     caseNumber: { type: Number, required: true, default: 1 },
+    caseOrder: { type: [String], required: false },
     currentSurveyBlock: { type: Number, enum: [1, 2, 3, null], default: null },
     favouriteBlock: { type: Number, enum: [1, 2, 3], required: false },
     favouriteVersion: { type: String, enum: ['A', 'B', 'C'], required: false },

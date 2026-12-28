@@ -34,6 +34,7 @@ export interface ParticipantCasePayload {
   cannotConclude?: string;
   showWhyPanel: boolean;
   showEvidencePanels: boolean;
+  isLowRiskNoAlert?: boolean;
 }
 
 export interface PublicParticipant {
@@ -91,6 +92,9 @@ export interface VersionStats {
   responsesCount: number;
   correctCount: number;
   accuracyPct: number;
+  balancedAccuracyPct: number;
+  rightAlertAccuracyPct: number | null;
+  wrongAlertAccuracyPct: number | null;
   agreeRatePct: number;
   avgConfidence: number;
   avgTimeSec: number;
@@ -113,6 +117,7 @@ export interface AdminParticipantSummary {
   };
   studyCasesAnswered: number;
   accuracyPct: number | null;
+  balancedAccuracyPct: number | null;
   surveysCompleted: number;
   favouriteVersion: Version | null;
   favouriteReason: string;
@@ -134,6 +139,7 @@ export interface AdminOverview {
     byGroup: Record<'1' | '2' | '3', number>;
     totalStudyResponses: number;
     overallAccuracyPct: number;
+    overallBalancedAccuracyPct: number;
     versionStats: VersionStats[];
   };
   participants: AdminParticipantSummary[];

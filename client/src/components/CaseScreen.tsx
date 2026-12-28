@@ -64,10 +64,17 @@ export function CaseScreen({
           <span className="font-bold text-[#0c7c73]">
             {caseData.patientLabel} · {caseData.alertTime}
           </span>
-          <span className="text-[#1f3033]">
-            AI alert: risk of glucose going above 180 mg/dL in the next hour:{' '}
-            <strong className="font-bold text-[#df5333]">{caseData.riskDisplay}</strong>
-          </span>
+          {caseData.isLowRiskNoAlert ? (
+            <span className="text-[#1f3033]">
+              <strong className="font-bold text-[#0c7c73]">{caseData.riskDisplay}</strong> of
+              glucose going above 180 mg/dL in the next hour
+            </span>
+          ) : (
+            <span className="text-[#1f3033]">
+              AI alert: risk of glucose going above 180 mg/dL in the next hour:{' '}
+              <strong className="font-bold text-[#df5333]">{caseData.riskDisplay}</strong>
+            </span>
+          )}
         </div>
 
         {/* Main area: Chart (left) + optional extra panels (right) */}
@@ -149,7 +156,14 @@ export function CaseScreen({
         </div>
 
         {/* Bottom Decision Row */}
-        <div className="mt-5 flex flex-col gap-4 border-t border-[#eef2f3] pt-4 sm:mt-6 sm:pt-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mt-5 border-t border-[#eef2f3] pt-4 sm:mt-6 sm:pt-5">
+          <p className="mb-3 text-[14.5px] font-semibold text-[#1c2b2d]">
+            {caseData.isLowRiskNoAlert
+              ? 'The AI thinks glucose will stay below 180 mg/dL in the next hour. Do you agree?'
+              : 'The AI thinks glucose will go above 180 mg/dL in the next hour. Do you agree?'}
+          </p>
+
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           {/* Agree / Disagree */}
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3">
             <button
@@ -234,6 +248,7 @@ export function CaseScreen({
             {submitting ? 'Saving…' : 'Next'}
             {!submitting && <ChevronRight className="h-4 w-4" />}
           </button>
+          </div>
         </div>
 
         {error && (

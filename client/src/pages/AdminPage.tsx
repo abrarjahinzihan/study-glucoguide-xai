@@ -400,7 +400,8 @@ export function AdminPage() {
                   {overview.analytics.totalStudyResponses}
                 </div>
                 <div className="mt-1 text-[12px] text-[#55676b]">
-                  Overall accuracy: {overview.analytics.overallAccuracyPct}%
+                  Balanced acc: <strong>{overview.analytics.overallBalancedAccuracyPct}%</strong> ·
+                  Raw: {overview.analytics.overallAccuracyPct}%
                 </div>
               </div>
               <div className="rounded-xl border border-[#dce4e6] bg-white p-4">
@@ -420,18 +421,20 @@ export function AdminPage() {
                 Comparison by screen version (hidden from participants)
               </h2>
               <p className="mt-1 text-[13px] text-[#6d7d81]">
-                Scoring rule: <strong>right_alert</strong> → Agree is correct;{' '}
-                <strong>false_alarm</strong> & <strong>missed_spike</strong> → Disagree is correct.
-                Near misses are cases peaking at 170–179 mg/dL.
+                Scoring rule: <strong>Balanced accuracy</strong> = average of accuracy on{' '}
+                <strong>right_alert</strong> (Agree) and wrong AI cases (
+                <strong>false_alarm</strong> + <strong>missed_spike</strong>, Disagree). Near misses
+                are cases peaking at 170–179 mg/dL.
               </p>
 
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[780px] border-collapse text-left text-[13.5px]">
+                <table className="w-full min-w-[820px] border-collapse text-left text-[13.5px]">
                   <thead>
                     <tr className="border-b border-[#e0e8ea] text-[12px] uppercase tracking-wide text-[#6d7d81]">
                       <th className="py-2.5 pr-4">Version</th>
                       <th className="py-2.5 pr-4">Responses</th>
-                      <th className="py-2.5 pr-4">Accuracy</th>
+                      <th className="py-2.5 pr-4">Balanced acc.</th>
+                      <th className="py-2.5 pr-4">Raw acc.</th>
                       <th className="py-2.5 pr-4">Agree rate</th>
                       <th className="py-2.5 pr-4">Avg sure (1–5)</th>
                       <th className="py-2.5 pr-4">Avg time (s)</th>
@@ -456,7 +459,16 @@ export function AdminPage() {
                           </div>
                         </td>
                         <td className="py-3 pr-4">{vs.responsesCount}</td>
-                        <td className="py-3 pr-4 font-semibold text-[#1c2b2d]">
+                        <td className="py-3 pr-4 font-semibold text-[#0c7c73]">
+                          {vs.responsesCount > 0 ? `${vs.balancedAccuracyPct}%` : '—'}
+                          {vs.responsesCount > 0 && (
+                            <div className="text-[11px] font-normal text-[#6d7d81]">
+                              Right: {vs.rightAlertAccuracyPct ?? '—'}% · Wrong:{' '}
+                              {vs.wrongAlertAccuracyPct ?? '—'}%
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 text-[#47595d]">
                           {vs.responsesCount > 0 ? `${vs.accuracyPct}%` : '—'}
                         </td>
                         <td className="py-3 pr-4">
@@ -498,7 +510,7 @@ export function AdminPage() {
                       <th className="py-2.5 pr-3">Role</th>
                       <th className="py-2.5 pr-3">Progress</th>
                       <th className="py-2.5 pr-3">Surveys</th>
-                      <th className="py-2.5 pr-3">Accuracy</th>
+                      <th className="py-2.5 pr-3">Balanced acc.</th>
                       <th className="py-2.5 pr-3">Favourite</th>
                       <th className="py-2.5 pr-3">Status</th>
                       <th className="py-2.5 text-right">Actions</th>
@@ -520,7 +532,7 @@ export function AdminPage() {
                         <td className="py-3 pr-3">{p.studyCasesAnswered} / 15</td>
                         <td className="py-3 pr-3">{p.surveysCompleted} / 3</td>
                         <td className="py-3 pr-3 font-medium">
-                          {p.accuracyPct !== null ? `${p.accuracyPct}%` : '—'}
+                          {p.balancedAccuracyPct !== null ? `${p.balancedAccuracyPct}%` : '—'}
                         </td>
                         <td className="py-3 pr-3">
                           {p.favouriteVersion ? `Version ${p.favouriteVersion}` : '—'}

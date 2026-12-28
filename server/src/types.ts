@@ -73,6 +73,8 @@ export interface ParticipantCasePayload {
   /** Layout control flags (so client renders exact layout without displaying A/B/C label) */
   showWhyPanel: boolean;
   showEvidencePanels: boolean;
+  /** True when the AI issued no high-risk alert (low risk under 10%), so the prompt asks if they agree glucose will stay below 180 */
+  isLowRiskNoAlert: boolean;
 }
 
 export type StudyStage =
@@ -101,6 +103,8 @@ export interface Participant {
   stage: StudyStage;
   practiceIndex: number; // 0..2
   caseNumber: number; // 1..15
+  /** Shuffled caseId order per block (length 15) so each participant sees cases within each block in randomized order */
+  caseOrder?: string[];
   currentSurveyBlock: 1 | 2 | 3 | null;
   favouriteBlock?: 1 | 2 | 3;
   favouriteVersion?: Version;

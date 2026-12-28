@@ -45,6 +45,9 @@ export interface VersionStats {
   responsesCount: number;
   correctCount: number;
   accuracyPct: number;
+  balancedAccuracyPct: number;
+  rightAlertAccuracyPct: number | null;
+  wrongAlertAccuracyPct: number | null;
   agreeRatePct: number;
   avgConfidence: number;
   avgTimeSec: number;
@@ -54,6 +57,61 @@ export interface VersionStats {
   avgNasaTlx: number | null;
   favouriteCount: number;
   surveyCount: number;
+}
+
+export function computeBalancedAccuracy(
+  responses: CaseResponse[],
+  caseMap: Map<string, CaseItem>
+): {
+  correctCount: number;
+  accuracyPct: number;
+  balancedAccuracyPct: number;
+  rightAlertAccuracyPct: number | null;
+  wrongAlertAccuracyPct: number | null;
+} {
+  let rightTotal = 0;
+  let rightCorrect = 0;
+  let wrongTotal = 0;
+  let wrongCorrect = 0;
+
+  for (const r of responses) {
+    const c = caseMap.get(r.caseId);
+    if (!c) continue;
+    const correct = isDecisionCorrect(c.outcome, r.decision);
+    if (c.outcome === 'right_alert') {
+      rightTotal += 1;
+      if (correct) rightCorrect += 1;
+    } else {
+      wrongTotal += 1;
+      if (correct) wrongCorrect += 1;
+    }
+  }
+
+  const total = rightTotal + wrongTotal;
+  const correctCount = rightCorrect + wrongCorrect;
+  const accuracyPct = total > 0 ? Math.round((correctCount / total) * 1000) / 10 : 0;
+  const rightAlertAccuracyPct =
+    rightTotal > 0 ? Math.round((rightCorrect / rightTotal) * 1000) / 10 : null;
+  const wrongAlertAccuracyPct =
+    wrongTotal > 0 ? Math.round((wrongCorrect / wrongTotal) * 1000) / 10 : null;
+
+  let balancedAccuracyPct = 0;
+  if (rightAlertAccuracyPct !== null && wrongAlertAccuracyPct !== null) {
+    balancedAccuracyPct =
+      Math.round(((rightAlertAccuracyPct + wrongAlertAccuracyPct) / 2) * 10) / 10;
+  } else if (rightAlertAccuracyPct !== null) {
+    balancedAccuracyPct = rightAlertAccuracyPct;
+  } else if (wrongAlertAccuracyPct !== null) {
+    balancedAccuracyPct = wrongAlertAccuracyPct;
+  }
+
+  return {
+    correctCount,
+    accuracyPct,
+    balancedAccuracyPct,
+    rightAlertAccuracyPct,
+    wrongAlertAccuracyPct,
+  };
 }
 
 export function buildAnalytics(
@@ -76,7 +134,8 @@ export function buildAnalytics(
     const vSurveys = surveys.filter((s) => s.version === version);
     const favCount = participants.filter((p) => p.favouriteVersion === version).length;
 
-    let correctCount = 0;
+    const acc = computeBalancedAccuracy(vResponses, caseMap);
+
     let agreeCount = 0;
     let confSum = 0;
     let timeSum = 0;
@@ -88,26 +147,25 @@ export function buildAnalytics(
       if (r.decision === 'agree') agreeCount += 1;
       confSum += r.confidence;
       timeSum += r.timeTakenMs;
-      if (c) {
-        if (isDecisionCorrect(c.outcome, r.decision)) correctCount += 1;
-        if (isNearMiss(c.maxFutureGlucose)) {
-          nearMissCount += 1;
-          if (r.decision === 'agree') nearMissAgree += 1;
-        }
+      if (c && isNearMiss(c.maxFutureGlucose)) {
+        nearMissCount += 1;
+        if (r.decision === 'agree') nearMissAgree += 1;
       }
     }
 
     const avgTrust =
       vSurveys.length > 0
         ? Math.round(
-            (vSurveys.reduce((acc, s) => acc + computeTrustAverage(s), 0) / vSurveys.length) * 100
+            (vSurveys.reduce((accSum, s) => accSum + computeTrustAverage(s), 0) / vSurveys.length) *
+              100
           ) / 100
         : null;
 
     const avgNasaTlx =
       vSurveys.length > 0
         ? Math.round(
-            (vSurveys.reduce((acc, s) => acc + computeNasaOverall(s.nasaTlx), 0) / vSurveys.length) *
+            (vSurveys.reduce((accSum, s) => accSum + computeNasaOverall(s.nasaTlx), 0) /
+              vSurveys.length) *
               10
           ) / 10
         : null;
@@ -115,8 +173,11 @@ export function buildAnalytics(
     return {
       version,
       responsesCount: vResponses.length,
-      correctCount,
-      accuracyPct: vResponses.length > 0 ? Math.round((correctCount / vResponses.length) * 1000) / 10 : 0,
+      correctCount: acc.correctCount,
+      accuracyPct: acc.accuracyPct,
+      balancedAccuracyPct: acc.balancedAccuracyPct,
+      rightAlertAccuracyPct: acc.rightAlertAccuracyPct,
+      wrongAlertAccuracyPct: acc.wrongAlertAccuracyPct,
       agreeRatePct: vResponses.length > 0 ? Math.round((agreeCount / vResponses.length) * 1000) / 10 : 0,
       avgConfidence: vResponses.length > 0 ? Math.round((confSum / vResponses.length) * 100) / 100 : 0,
       avgTimeSec: vResponses.length > 0 ? Math.round((timeSum / vResponses.length / 1000) * 10) / 10 : 0,
@@ -130,10 +191,7 @@ export function buildAnalytics(
     };
   });
 
-  const totalCorrect = studyResponses.reduce((acc, r) => {
-    const c = caseMap.get(r.caseId);
-    return acc + (c && isDecisionCorrect(c.outcome, r.decision) ? 1 : 0);
-  }, 0);
+  const overallAcc = computeBalancedAccuracy(studyResponses, caseMap);
 
   return {
     totalParticipants: participants.length,
@@ -141,8 +199,8 @@ export function buildAnalytics(
     inProgressParticipants: participants.filter((p) => p.stage !== 'done').length,
     byGroup,
     totalStudyResponses: studyResponses.length,
-    overallAccuracyPct:
-      studyResponses.length > 0 ? Math.round((totalCorrect / studyResponses.length) * 1000) / 10 : 0,
+    overallAccuracyPct: overallAcc.accuracyPct,
+    overallBalancedAccuracyPct: overallAcc.balancedAccuracyPct,
     versionStats,
   };
 }

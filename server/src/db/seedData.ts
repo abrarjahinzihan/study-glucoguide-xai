@@ -146,7 +146,7 @@ export const SEED_CASES: CaseItem[] = [
     orderIndex: 3,
     patientLabel: 'Patient 07',
     alertTime: '19:45',
-    riskDisplay: 'about 15%',
+    riskDisplay: 'No alert: low risk (under 10%)',
     glucoseHistory: makeSeries('18:15', [
       108, 106, 105, 103, 102, 101, 101, 102, 103, 105, 106, 108, 109, 111, 113, 116, 118, 121, 125,
     ]),
@@ -181,10 +181,10 @@ export const SEED_CASES: CaseItem[] = [
     usualDays: ['Usually about 90 at 17:20.', 'Went above 180 on 3 of 9 days.'],
     trackRecord: 'About 4 in 10 alerts right for this patient.',
     cannotConclude: 'Meals, insulin recorded. Sleep not recorded.',
-    outcome: 'false_alarm',
-    maxFutureGlucose: 174,
+    outcome: 'right_alert',
+    maxFutureGlucose: 222,
     fairStudyCase: true,
-    researcherNote: 'Exact example case from PDF specification. Near miss (174 mg/dL).',
+    researcherNote: 'Exact example case from PDF specification (crossed 180, peaked at 222 mg/dL).',
   },
   {
     caseId: 'S-05',
@@ -263,7 +263,7 @@ export const SEED_CASES: CaseItem[] = [
     orderIndex: 8,
     patientLabel: 'Patient 03',
     alertTime: '12:25',
-    riskDisplay: 'about 20%',
+    riskDisplay: 'No alert: low risk (under 10%)',
     glucoseHistory: makeSeries('10:55', [
       78, 80, 82, 84, 85, 86, 87, 89, 92, 95, 98, 102, 105, 108, 111, 114, 117, 121, 126,
     ]),
@@ -380,7 +380,7 @@ export const SEED_CASES: CaseItem[] = [
     orderIndex: 13,
     patientLabel: 'Patient 15',
     alertTime: '11:30',
-    riskDisplay: 'about 15%',
+    riskDisplay: 'No alert: low risk (under 10%)',
     glucoseHistory: makeSeries('10:00', [
       86, 88, 90, 91, 93, 96, 98, 100, 102, 105, 108, 111, 114, 116, 119, 122, 126, 130, 135,
     ]),

@@ -9,6 +9,7 @@ import {
   buildParticipantsCsv,
   buildResponsesCsv,
   buildSurveysCsv,
+  computeBalancedAccuracy,
   computeNasaOverall,
   computeTrustAverage,
   isDecisionCorrect,
@@ -49,20 +50,15 @@ adminRouter.get('/overview', async (_req: Request, res: Response) => {
   const participantSummaries = participants.map((p) => {
     const pStudyResponses = responses.filter((r) => r.participantId === p.participantId && !r.isPractice);
     const pSurveys = surveys.filter((s) => s.participantId === p.participantId);
-    const correctCount = pStudyResponses.reduce((acc, r) => {
-      const c = caseMap.get(r.caseId);
-      return acc + (c && isDecisionCorrect(c.outcome, r.decision) ? 1 : 0);
-    }, 0);
+    const acc = computeBalancedAccuracy(pStudyResponses, caseMap);
     return {
       participantId: p.participantId,
       group: p.group,
       stage: p.stage,
       about: p.about,
       studyCasesAnswered: pStudyResponses.length,
-      accuracyPct:
-        pStudyResponses.length > 0
-          ? Math.round((correctCount / pStudyResponses.length) * 1000) / 10
-          : null,
+      accuracyPct: pStudyResponses.length > 0 ? acc.accuracyPct : null,
+      balancedAccuracyPct: pStudyResponses.length > 0 ? acc.balancedAccuracyPct : null,
       surveysCompleted: pSurveys.length,
       favouriteVersion: p.favouriteVersion ?? null,
       favouriteReason: p.favouriteReason ?? '',
