@@ -209,11 +209,12 @@ adminRouter.get('/export/responses.csv', async (_req: Request, res: Response) =>
  * GET /api/admin/export/participants.csv
  */
 adminRouter.get('/export/participants.csv', async (_req: Request, res: Response) => {
-  const [participants, responses] = await Promise.all([
+  const [participants, cases, responses] = await Promise.all([
     store.getAllParticipants(),
+    store.getCases(),
     store.getResponses(),
   ]);
-  const csv = buildParticipantsCsv(participants, responses);
+  const csv = buildParticipantsCsv(participants, cases, responses);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="glucoguide-participants.csv"');
   res.send(csv);

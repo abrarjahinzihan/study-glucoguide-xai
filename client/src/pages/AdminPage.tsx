@@ -400,8 +400,7 @@ export function AdminPage() {
                   {overview.analytics.totalStudyResponses}
                 </div>
                 <div className="mt-1 text-[12px] text-[#55676b]">
-                  Balanced acc: <strong>{overview.analytics.overallBalancedAccuracyPct}%</strong> ·
-                  Raw: {overview.analytics.overallAccuracyPct}%
+                  Balanced accuracy: <strong>{overview.analytics.overallBalancedAccuracyPct}%</strong>
                 </div>
               </div>
               <div className="rounded-xl border border-[#dce4e6] bg-white p-4">
@@ -433,8 +432,7 @@ export function AdminPage() {
                     <tr className="border-b border-[#e0e8ea] text-[12px] uppercase tracking-wide text-[#6d7d81]">
                       <th className="py-2.5 pr-4">Version</th>
                       <th className="py-2.5 pr-4">Responses</th>
-                      <th className="py-2.5 pr-4">Balanced acc.</th>
-                      <th className="py-2.5 pr-4">Raw acc.</th>
+                      <th className="py-2.5 pr-4">Balanced accuracy</th>
                       <th className="py-2.5 pr-4">Agree rate</th>
                       <th className="py-2.5 pr-4">Avg sure (1–5)</th>
                       <th className="py-2.5 pr-4">Avg time (s)</th>
@@ -467,9 +465,6 @@ export function AdminPage() {
                               {vs.wrongAlertAccuracyPct ?? '—'}%
                             </div>
                           )}
-                        </td>
-                        <td className="py-3 pr-4 text-[#47595d]">
-                          {vs.responsesCount > 0 ? `${vs.accuracyPct}%` : '—'}
                         </td>
                         <td className="py-3 pr-4">
                           {vs.responsesCount > 0 ? `${vs.agreeRatePct}%` : '—'}

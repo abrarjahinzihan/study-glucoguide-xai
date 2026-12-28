@@ -274,7 +274,12 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
   return toCsv(headers, rows);
 }
 
-export function buildParticipantsCsv(participants: Participant[], responses: CaseResponse[]): string {
+export function buildParticipantsCsv(
+  participants: Participant[],
+  cases: CaseItem[],
+  responses: CaseResponse[]
+): string {
+  const caseMap = new Map(cases.map((c) => [c.caseId, c]));
   const headers = [
     'participantId',
     'group',
@@ -283,6 +288,9 @@ export function buildParticipantsCsv(participants: Participant[], responses: Cas
     'glucoseReadFrequency',
     'stage',
     'studyCasesAnswered',
+    'balancedAccuracyPct',
+    'rightAlertAccuracyPct',
+    'wrongAlertAccuracyPct',
     'favouriteBlock',
     'favouriteVersion',
     'favouriteReason',
@@ -291,7 +299,8 @@ export function buildParticipantsCsv(participants: Participant[], responses: Cas
   ];
 
   const rows = participants.map((p) => {
-    const count = responses.filter((r) => r.participantId === p.participantId && !r.isPractice).length;
+    const pStudy = responses.filter((r) => r.participantId === p.participantId && !r.isPractice);
+    const acc = computeBalancedAccuracy(pStudy, caseMap);
     return [
       p.participantId,
       p.group,
@@ -299,7 +308,10 @@ export function buildParticipantsCsv(participants: Participant[], responses: Cas
       p.about?.yearOfTraining ?? '',
       p.about?.glucoseReadFrequency ?? '',
       p.stage,
-      count,
+      pStudy.length,
+      pStudy.length > 0 ? acc.balancedAccuracyPct : '',
+      acc.rightAlertAccuracyPct ?? '',
+      acc.wrongAlertAccuracyPct ?? '',
       p.favouriteBlock ?? '',
       p.favouriteVersion ?? '',
       p.favouriteReason ?? '',
