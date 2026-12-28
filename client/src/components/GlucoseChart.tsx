@@ -76,7 +76,7 @@ export function GlucoseChart({ data, compact = false }: GlucoseChartProps) {
                     x2={width - padRight}
                     y1={y}
                     y2={y}
-                    stroke="#eef2f3"
+                    stroke="var(--chart-grid)"
                     strokeWidth={1}
                   />
                 )}
@@ -85,7 +85,7 @@ export function GlucoseChart({ data, compact = false }: GlucoseChartProps) {
                   x2={padLeft}
                   y1={y}
                   y2={y}
-                  stroke="#7b8d91"
+                  stroke="var(--chart-axis)"
                   strokeWidth={1}
                 />
                 <text
@@ -93,7 +93,7 @@ export function GlucoseChart({ data, compact = false }: GlucoseChartProps) {
                   y={y + 4}
                   textAnchor="end"
                   fontSize="12.5"
-                  fill="#4d5f63"
+                  fill="var(--chart-label)"
                 >
                   {tick}
                 </text>
@@ -107,7 +107,7 @@ export function GlucoseChart({ data, compact = false }: GlucoseChartProps) {
             x2={padLeft}
             y1={padTop}
             y2={padTop + innerH}
-            stroke="#7b8d91"
+            stroke="var(--chart-axis)"
             strokeWidth={1.1}
           />
           <line
@@ -115,7 +115,7 @@ export function GlucoseChart({ data, compact = false }: GlucoseChartProps) {
             x2={width - padRight}
             y1={padTop + innerH}
             y2={padTop + innerH}
-            stroke="#7b8d91"
+            stroke="var(--chart-axis)"
             strokeWidth={1.1}
           />
 
@@ -130,7 +130,7 @@ export function GlucoseChart({ data, compact = false }: GlucoseChartProps) {
                   x2={x}
                   y1={padTop + innerH}
                   y2={padTop + innerH + 5}
-                  stroke="#7b8d91"
+                  stroke="var(--chart-axis)"
                   strokeWidth={1}
                 />
                 <text
@@ -138,7 +138,7 @@ export function GlucoseChart({ data, compact = false }: GlucoseChartProps) {
                   y={padTop + innerH + 21}
                   textAnchor={idx === 0 ? 'start' : isNow ? 'end' : 'middle'}
                   fontSize="12.5"
-                  fill="#4d5f63"
+                  fill="var(--chart-label)"
                   fontWeight={isNow ? 600 : 400}
                 >
                   {data[idx].time}
@@ -149,7 +149,7 @@ export function GlucoseChart({ data, compact = false }: GlucoseChartProps) {
                     y={padTop + innerH + 36}
                     textAnchor="end"
                     fontSize="11.5"
-                    fill="#6c7d81"
+                    fill="var(--text-subtle)"
                   >
                     now
                   </text>

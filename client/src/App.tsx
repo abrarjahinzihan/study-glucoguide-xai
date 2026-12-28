@@ -13,9 +13,17 @@ import { BlockSurveyPage } from './pages/BlockSurveyPage';
 import { FinalPage } from './pages/FinalPage';
 import { PracticeIntroPage } from './pages/PracticeIntroPage';
 import { WelcomePage } from './pages/WelcomePage';
+import { ThemeSelector } from './components/ThemeSelector';
+import { applyTheme, getSavedTheme, type ThemeId } from './theme';
 import type { NasaTlxScores, SessionState, TrustScores } from './types';
 
-function StudyApp() {
+function StudyApp({
+  theme,
+  onThemeChange,
+}: {
+  theme: ThemeId;
+  onThemeChange: (t: ThemeId) => void;
+}) {
   const [token, setToken] = useState<string>(() => getSavedSessionToken());
   const [session, setSession] = useState<SessionState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -275,7 +283,11 @@ function StudyApp() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-[#f2f4f5] px-3 py-4 sm:px-6 sm:py-8">
+    <div className="theme-page flex min-h-screen flex-col justify-between px-3 py-4 sm:px-6 sm:py-8">
+      <div className="mx-auto mb-3 flex w-full max-w-[980px] justify-end">
+        <ThemeSelector theme={theme} onChange={onThemeChange} />
+      </div>
+
       <main className="my-auto w-full">{renderStage()}</main>
 
       <footer className="mx-auto mt-6 flex w-full max-w-[980px] flex-wrap items-center justify-between gap-2 px-1 text-[12px] text-[#7a8b8f] sm:mt-8">
@@ -289,12 +301,32 @@ function StudyApp() {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<ThemeId>(() => getSavedTheme());
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const handleThemeChange = (next: ThemeId) => {
+    setTheme(next);
+    applyTheme(next);
+  };
+
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<StudyApp />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="*" element={<StudyApp />} />
+        <Route
+          path="/"
+          element={<StudyApp theme={theme} onThemeChange={handleThemeChange} />}
+        />
+        <Route
+          path="/admin"
+          element={<AdminPage theme={theme} onThemeChange={handleThemeChange} />}
+        />
+        <Route
+          path="*"
+          element={<StudyApp theme={theme} onThemeChange={handleThemeChange} />}
+        />
       </Routes>
     </BrowserRouter>
   );

@@ -2,6 +2,103 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-theme='paper'] {
+  --page-bg: #f2f4f5;
+  --card-bg: #ffffff;
+  --panel-bg: #eff4f4;
+  --banner-bg: #eaf5f4;
+  --soft-bg: #fafcfc;
+  --border-color: #dce4e6;
+  --divider-color: #eef2f3;
+  --text-primary: #1c2b2d;
+  --text-muted: #55676b;
+  --text-subtle: #6d7d81;
+  --chart-grid: #eef2f3;
+  --chart-axis: #7b8d91;
+  --chart-label: #4d5f63;
+}
+
+[data-theme='dark'] {
+  --page-bg: #0f171a;
+  --card-bg: #162226;
+  --panel-bg: #1d2c31;
+  --banner-bg: #143331;
+  --soft-bg: #1a272b;
+  --border-color: #2b3c42;
+  --divider-color: #243439;
+  --text-primary: #edf3f4;
+  --text-muted: #b5c4c8;
+  --text-subtle: #8ea0a5;
+  --chart-grid: #243439;
+  --chart-axis: #73888e;
+  --chart-label: #c2d0d3;
+}
+
+[data-theme='cream'] {
+  --page-bg: #f5efe4;
+  --card-bg: #fbf8f1;
+  --panel-bg: #f2eadc;
+  --banner-bg: #e7f0eb;
+  --soft-bg: #f7f2e7;
+  --border-color: #dfd6c5;
+  --divider-color: #eae2d3;
+  --text-primary: #2a261f;
+  --text-muted: #5c5549;
+  --text-subtle: #787062;
+  --chart-grid: #ebe3d5;
+  --chart-axis: #867d6e;
+  --chart-label: #524b40;
+}
+
+[data-theme='light-yellow'] {
+  --page-bg: #faf5dc;
+  --card-bg: #fefce8;
+  --panel-bg: #f5efc9;
+  --banner-bg: #e7f2e5;
+  --soft-bg: #fcf8dc;
+  --border-color: #e5dcad;
+  --divider-color: #eee7c2;
+  --text-primary: #2c2818;
+  --text-muted: #5e573b;
+  --text-subtle: #7a7254;
+  --chart-grid: #efe8c4;
+  --chart-axis: #8a8160;
+  --chart-label: #544d34;
+}
+
+[data-theme='mint'] {
+  --page-bg: #e4f1ec;
+  --card-bg: #f6fbf9;
+  --panel-bg: #e5f3ee;
+  --banner-bg: #d9eee7;
+  --soft-bg: #eef7f4;
+  --border-color: #c5ded5;
+  --divider-color: #dcebe5;
+  --text-primary: #142a26;
+  --text-muted: #3f5e57;
+  --text-subtle: #5d7c75;
+  --chart-grid: #ddebe6;
+  --chart-axis: #678a81;
+  --chart-label: #385750;
+}
+
+[data-theme='rose'] {
+  --page-bg: #f7e9ed;
+  --card-bg: #fdf7f9;
+  --panel-bg: #f6e7ec;
+  --banner-bg: #e9f2f0;
+  --soft-bg: #faf0f3;
+  --border-color: #e5cbd3;
+  --divider-color: #efdce2;
+  --text-primary: #2e1b22;
+  --text-muted: #664852;
+  --text-subtle: #84646e;
+  --chart-grid: #efdde3;
+  --chart-axis: #8f6e79;
+  --chart-label: #5c4049;
+}
+
 @layer base {
   html,
   body,
@@ -11,9 +108,72 @@
 
   body {
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f2f4f5;
-    color: #1c2b2d;
+    background-color: var(--page-bg);
+    color: var(--text-primary);
+    transition: background-color 0.18s ease, color 0.18s ease;
   }
+}
+
+/* Override common static light utility colors so all 6 themes render cleanly */
+.theme-page {
+  background-color: var(--page-bg);
+  color: var(--text-primary);
+}
+
+[data-theme] .bg-white {
+  background-color: var(--card-bg);
+}
+
+[data-theme] .bg-\[\#f2f4f5\] {
+  background-color: var(--page-bg);
+}
+
+[data-theme] .bg-\[\#eff4f4\] {
+  background-color: var(--panel-bg);
+}
+
+[data-theme] .bg-\[\#eaf5f4\] {
+  background-color: var(--banner-bg);
+}
+
+[data-theme] .bg-\[\#fafcfc\] {
+  background-color: var(--soft-bg);
+}
+
+[data-theme] .border-\[\#dce4e6\],
+[data-theme] .border-\[\#d6e0e2\],
+[data-theme] .border-\[\#e0e8ea\],
+[data-theme] .border-\[\#e6ecef\] {
+  border-color: var(--border-color);
+}
+
+[data-theme] .border-\[\#eef2f3\] {
+  border-color: var(--divider-color);
+}
+
+[data-theme] .text-\[\#1c2b2d\],
+[data-theme] .text-\[\#1f3033\],
+[data-theme] .text-\[\#283a3d\],
+[data-theme] .text-\[\#2c3d40\],
+[data-theme] .text-\[\#2f4145\],
+[data-theme] .text-\[\#3a4b4f\] {
+  color: var(--text-primary);
+}
+
+[data-theme] .text-\[\#47595d\],
+[data-theme] .text-\[\#4f6165\],
+[data-theme] .text-\[\#55676b\] {
+  color: var(--text-muted);
+}
+
+[data-theme] .text-\[\#5d6f73\],
+[data-theme] .text-\[\#6d7d81\],
+[data-theme] .text-\[\#7a8b8f\] {
+  color: var(--text-subtle);
+}
+
+[data-theme='dark'] .text-\[\#0c7c73\] {
+  color: #4dd4c8;
 }
 
 /* Custom clinical range slider for NASA-TLX */
@@ -23,7 +183,7 @@ input[type='range'].tlx-slider {
   width: 100%;
   height: 6px;
   border-radius: 9999px;
-  background: #d9e2e4;
+  background: var(--border-color);
   outline: none;
   cursor: pointer;
 }

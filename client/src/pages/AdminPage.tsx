@@ -23,6 +23,8 @@ import {
   saveAdminKey,
 } from '../api';
 import { GlucoseChart } from '../components/GlucoseChart';
+import { ThemeSelector } from '../components/ThemeSelector';
+import type { ThemeId } from '../theme';
 import type {
   AdminCaseItem,
   AdminOverview,
@@ -47,7 +49,13 @@ function outcomeBadgeClass(outcome: string) {
   return 'bg-rose-50 text-rose-700 border-rose-200';
 }
 
-export function AdminPage() {
+export function AdminPage({
+  theme,
+  onThemeChange,
+}: {
+  theme: ThemeId;
+  onThemeChange: (t: ThemeId) => void;
+}) {
   const [adminKey, setAdminKey] = useState(getSavedAdminKey());
   const [keyInput, setKeyInput] = useState(getSavedAdminKey());
   const [authError, setAuthError] = useState<string | null>(null);
@@ -269,6 +277,7 @@ export function AdminPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <ThemeSelector theme={theme} onChange={onThemeChange} />
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 rounded-md border border-[#d6e0e2] bg-white px-3 py-1.5 text-[13px] font-medium text-[#2f4145] hover:border-[#0c7c73]"
