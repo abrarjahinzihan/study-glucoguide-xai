@@ -128,8 +128,21 @@
   background-color: var(--page-bg);
 }
 
-[data-theme] .bg-\[\#eff4f4\] {
+[data-theme] .bg-\[\#eff4f4\],
+[data-theme] .bg-\[\#f1f5f6\],
+[data-theme] .bg-slate-100 {
   background-color: var(--panel-bg);
+}
+
+[data-theme] .text-slate-600 {
+  color: var(--text-muted);
+}
+
+[data-theme='dark'] input,
+[data-theme='dark'] textarea {
+  background-color: var(--soft-bg);
+  color: var(--text-primary);
+  border-color: var(--border-color);
 }
 
 [data-theme] .bg-\[\#eaf5f4\] {

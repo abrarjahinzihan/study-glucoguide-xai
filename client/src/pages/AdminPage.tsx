@@ -206,7 +206,10 @@ export function AdminPage({
   // --- Admin Login Gate ---
   if (!overview) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f2f4f5] px-4 py-10">
+      <div className="theme-page flex min-h-screen flex-col items-center justify-center px-4 py-10">
+        <div className="mb-4 flex w-full max-w-[420px] justify-end">
+          <ThemeSelector theme={theme} onChange={onThemeChange} />
+        </div>
         <div className="w-full max-w-[420px] rounded-xl border border-[#dce4e6] bg-white p-7 shadow-sm">
           <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[#eaf5f4] text-[#0c7c73]">
             <Lock className="h-5 w-5" />
@@ -230,7 +233,7 @@ export function AdminPage({
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
                 placeholder="Default: glucoguide-admin"
-                className="w-full rounded-md border border-[#cdd8db] px-3 py-2 text-[14px] focus:border-[#0c7c73] focus:outline-none focus:ring-1 focus:ring-[#0c7c73]"
+                className="w-full rounded-md border border-[#cdd8db] bg-white px-3 py-2 text-[14px] text-[#1c2b2d] focus:border-[#0c7c73] focus:outline-none focus:ring-1 focus:ring-[#0c7c73]"
               />
             </div>
 
