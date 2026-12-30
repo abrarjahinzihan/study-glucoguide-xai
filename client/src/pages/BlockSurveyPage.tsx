@@ -20,16 +20,24 @@ const TRUST_QUESTIONS: Array<{
   label: string;
 }> = [
   {
-    key: 'trustedAlerts',
-    label: '1. I trusted the AI alerts shown in this section.',
+    key: 'confidentWorksWell',
+    label: '1. I am confident in the AI. I feel that it works well.',
   },
   {
-    key: 'understoodReasons',
-    label: '2. I could understand why the AI gave each alert.',
+    key: 'predictable',
+    label: '2. The outputs of the AI are very predictable.',
   },
   {
-    key: 'enoughInfo',
-    label: '3. The information shown was enough to decide whether to agree.',
+    key: 'canTrust',
+    label: '3. I can trust the AI.',
+  },
+  {
+    key: 'reliable',
+    label: '4. The AI is reliable.',
+  },
+  {
+    key: 'explanationAdequacy',
+    label: '5. The information shown was enough to decide whether to agree.',
   },
 ];
 
@@ -92,26 +100,12 @@ export function BlockSurveyPage({
   error,
 }: BlockSurveyPageProps) {
   const [trust, setTrust] = useState<Partial<TrustScores>>({});
-  const [nasaTlx, setNasaTlx] = useState<NasaTlxScores>({
-    mentalDemand: 50,
-    physicalDemand: 10,
-    temporalDemand: 25,
-    performance: 30,
-    effort: 45,
-    frustration: 20,
-  });
+  const [nasaTlx, setNasaTlx] = useState<Partial<NasaTlxScores>>({});
   const startedAtRef = useRef<number>(performance.now());
 
   useEffect(() => {
     setTrust({});
-    setNasaTlx({
-      mentalDemand: 50,
-      physicalDemand: 10,
-      temporalDemand: 25,
-      performance: 30,
-      effort: 45,
-      frustration: 20,
-    });
+    setNasaTlx({});
     startedAtRef.current = performance.now();
   }, [blockNumber]);
 
@@ -119,18 +113,29 @@ export function BlockSurveyPage({
     blockNumber === 1 ? 'Cases 1–5' : blockNumber === 2 ? 'Cases 6–10' : 'Cases 11–15';
 
   const trustComplete =
-    trust.trustedAlerts !== undefined &&
-    trust.understoodReasons !== undefined &&
-    trust.enoughInfo !== undefined;
+    trust.confidentWorksWell !== undefined &&
+    trust.predictable !== undefined &&
+    trust.canTrust !== undefined &&
+    trust.reliable !== undefined &&
+    trust.explanationAdequacy !== undefined;
 
-  const canSubmit = trustComplete && !submitting;
+  const tlxComplete =
+    nasaTlx.mentalDemand !== undefined &&
+    nasaTlx.physicalDemand !== undefined &&
+    nasaTlx.temporalDemand !== undefined &&
+    nasaTlx.performance !== undefined &&
+    nasaTlx.effort !== undefined &&
+    nasaTlx.frustration !== undefined;
+
+  const allComplete = trustComplete && tlxComplete;
+  const canSubmit = allComplete && !submitting;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!trustComplete || submitting) return;
+    if (!allComplete || submitting) return;
     onSubmit({
       trust: trust as TrustScores,
-      nasaTlx,
+      nasaTlx: nasaTlx as NasaTlxScores,
       timeTakenMs: Math.max(0, Math.round(performance.now() - startedAtRef.current)),
     });
   };
@@ -147,14 +152,14 @@ export function BlockSurveyPage({
           Section {blockNumber} complete ({caseRange})
         </h1>
         <p className="mt-1.5 text-[14px] text-[#55676b]">
-          Before continuing, please answer 3 quick trust questions and rate how demanding this
-          section felt (NASA-TLX).
+          Before continuing, please answer the 5 trust and clarity questions and rate how demanding
+          this section felt (NASA-TLX).
         </p>
 
-        {/* Part 1: 3 Trust questions */}
+        {/* Part 1: Trust & explanation adequacy questions */}
         <section className="mt-6">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-[#1c2b2d]">Trust questions</h2>
+            <h2 className="text-[15px] font-bold text-[#1c2b2d]">Trust & clarity questions</h2>
             <span className="text-[12.5px] text-[#6d7d81]">
               1 = Strongly disagree · 5 = Strongly agree
             </span>
@@ -195,45 +200,59 @@ export function BlockSurveyPage({
         <section className="mt-8">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-bold text-[#1c2b2d]">Workload form (NASA-TLX)</h2>
-            <span className="text-[12.5px] text-[#6d7d81]">Move each slider from 0 to 100</span>
+            <span className="text-[12.5px] text-[#6d7d81]">
+              Click or drag each slider from 0 to 100
+            </span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {TLX_ITEMS.map((item) => (
-              <div
-                key={item.key}
-                className="rounded-lg border border-[#e0e8ea] bg-[#fafcfc] p-4"
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-[14px] font-semibold text-[#1c2b2d]">{item.title}</h3>
-                  <span className="rounded bg-[#eaf5f4] px-2 py-0.5 text-[12px] font-bold text-[#0c7c73]">
-                    {nasaTlx[item.key]}
-                  </span>
-                </div>
-                <p className="mt-1 text-[12.5px] text-[#55676b]">{item.prompt}</p>
-                <div className="mt-3">
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={nasaTlx[item.key]}
-                    onChange={(e) =>
-                      setNasaTlx((prev) => ({
-                        ...prev,
-                        [item.key]: Number(e.target.value),
-                      }))
-                    }
-                    className="tlx-slider"
-                    aria-label={item.title}
-                  />
-                  <div className="mt-1 flex justify-between text-[11.5px] text-[#6d7d81]">
-                    <span>{item.lowLabel}</span>
-                    <span>{item.highLabel}</span>
+            {TLX_ITEMS.map((item) => {
+              const currentValue = nasaTlx[item.key];
+              const isAnswered = currentValue !== undefined;
+              return (
+                <div
+                  key={item.key}
+                  className="rounded-lg border border-[#e0e8ea] bg-[#fafcfc] p-4"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-[14px] font-semibold text-[#1c2b2d]">{item.title}</h3>
+                    <span
+                      className={`rounded px-2 py-0.5 text-[12px] font-bold ${
+                        isAnswered
+                          ? 'bg-[#eaf5f4] text-[#0c7c73]'
+                          : 'bg-[#eef2f3] text-[#6d7d81]'
+                      }`}
+                    >
+                      {isAnswered ? currentValue : '–'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[12.5px] text-[#55676b]">{item.prompt}</p>
+                  <div className="mt-3">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={currentValue ?? 50}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setNasaTlx((prev) => ({ ...prev, [item.key]: val }));
+                      }}
+                      onClick={(e) => {
+                        const val = Number(e.currentTarget.value);
+                        setNasaTlx((prev) => ({ ...prev, [item.key]: val }));
+                      }}
+                      className={`tlx-slider ${isAnswered ? '' : 'tlx-slider-empty'}`}
+                      aria-label={item.title}
+                    />
+                    <div className="mt-1 flex justify-between text-[11.5px] text-[#6d7d81]">
+                      <span>{item.lowLabel}</span>
+                      <span>{item.highLabel}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -243,9 +262,9 @@ export function BlockSurveyPage({
 
         <div className="mt-7 flex flex-col gap-3 border-t border-[#eef2f3] pt-5 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-[12.5px] italic text-[#6d7d81]">
-            {trustComplete
+            {allComplete
               ? 'Answers are saved automatically when you continue.'
-              : 'Please answer all 3 trust questions to continue.'}
+              : 'Please answer all questions to continue.'}
           </span>
           <button
             type="submit"
