@@ -154,6 +154,24 @@ export function AdminPage({
     }
   };
 
+  const handleDeleteAllParticipants = async () => {
+    if (
+      !window.confirm(
+        `Delete ALL ${overview?.analytics.totalParticipants ?? 0} participants and all their responses and surveys? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await adminApi.deleteAllParticipants(adminKey);
+      setSelectedParticipant(null);
+      showToast(`Cleared ${res.deleted} participant(s)`);
+      await loadData(adminKey);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Clear failed');
+    }
+  };
+
   const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -502,7 +520,18 @@ export function AdminPage({
         {/* ===================== TAB: PARTICIPANTS ===================== */}
         {tab === 'participants' && (
           <div className="rounded-xl border border-[#dce4e6] bg-white p-5">
-            <h2 className="text-[16px] font-bold text-[#1c2b2d]">Saved participants</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[16px] font-bold text-[#1c2b2d]">Saved participants</h2>
+              {overview.participants.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteAllParticipants()}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-[12.5px] font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete all participants
+                </button>
+              )}
+            </div>
             {overview.participants.length === 0 ? (
               <p className="mt-4 text-[14px] text-[#6d7d81]">
                 No participants yet. Share the main study link to start collecting responses.

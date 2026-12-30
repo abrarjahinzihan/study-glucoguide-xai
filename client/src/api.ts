@@ -149,6 +149,13 @@ export const adminApi = {
     });
   },
 
+  deleteAllParticipants(key: string): Promise<{ ok: boolean; deleted: number }> {
+    return apiFetch<{ ok: boolean; deleted: number }>('/api/admin/participants', {
+      method: 'DELETE',
+      headers: { 'x-admin-key': key },
+    });
+  },
+
   getCases(key: string): Promise<{ cases: AdminCaseItem[] }> {
     return apiFetch<{ cases: AdminCaseItem[] }>('/api/admin/cases', {
       headers: { 'x-admin-key': key },
