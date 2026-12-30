@@ -86,6 +86,13 @@ export const studyApi = {
     });
   },
 
+  beginSection(token: string): Promise<SessionState> {
+    return apiFetch<SessionState>('/api/study/begin-section', {
+      method: 'POST',
+      headers: { 'x-session-token': token },
+    });
+  },
+
   submitAnswer(
     token: string,
     payload: {
@@ -119,7 +126,7 @@ export const studyApi = {
 
   finish(
     token: string,
-    payload: { favouriteBlock: 1 | 2 | 3; favouriteReason?: string }
+    payload: { ranksByBlock: Record<1 | 2 | 3, 1 | 2 | 3>; favouriteReason?: string }
   ): Promise<SessionState> {
     return apiFetch<SessionState>('/api/study/finish', {
       method: 'POST',

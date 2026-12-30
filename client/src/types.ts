@@ -1,8 +1,11 @@
+export type LayoutKind = 'alert_only' | 'alert_why' | 'alert_why_evidence';
+
 export type StudyStage =
   | 'consent'
   | 'about'
   | 'practice_intro'
   | 'practice'
+  | 'section_intro'
   | 'cases'
   | 'survey'
   | 'final'
@@ -55,16 +58,25 @@ export interface PublicParticipant {
   favouriteBlock?: 1 | 2 | 3;
 }
 
+export interface SectionIntro {
+  blockNumber: 1 | 2 | 3;
+  caseRange: string;
+  description: string;
+  layoutKind: LayoutKind;
+}
+
 export interface BlockOption {
   blockNumber: 1 | 2 | 3;
   caseRange: string;
   description: string;
+  layoutKind: LayoutKind;
 }
 
 export interface SessionState {
   sessionToken?: string;
   participant: PublicParticipant;
   currentCase: ParticipantCasePayload | null;
+  sectionIntro?: SectionIntro;
   blockOptions?: BlockOption[];
 }
 
@@ -104,6 +116,7 @@ export interface VersionStats {
   nearMissFalseAlarmAgreePct: number;
   avgTrust: number | null;
   avgNasaTlx: number | null;
+  avgRank: number | null;
   favouriteCount: number;
   surveyCount: number;
 }
