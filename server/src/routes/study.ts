@@ -12,6 +12,7 @@ import type {
   BlockSurvey,
   CaseItem,
   GroupNumber,
+  LayoutKind,
   Participant,
   ParticipantCasePayload,
   Version,
@@ -118,12 +119,40 @@ function toPublicParticipant(p: Participant) {
   };
 }
 
+function versionToLayoutKind(v: Version): LayoutKind {
+  if (v === 'A') return 'alert_only';
+  if (v === 'B') return 'alert_why';
+  return 'alert_why_evidence';
+}
+
+function describeLayout(v: Version): string {
+  if (v === 'A') return 'Each screen shows only the AI alert and the glucose chart.';
+  if (v === 'B')
+    return "Each screen shows the AI alert, the glucose chart, and the reasons for the AI's risk.";
+  return 'Each screen shows the AI alert, the glucose chart, the reasons, and extra evidence: usual days, track record, and what the data cannot tell.';
+}
+
 /**
  * Helper to load the current active screen payload for a participant.
  */
 async function buildSessionState(p: Participant) {
   let currentCase: ParticipantCasePayload | null = null;
-  let blockSummaryForFinal: { blockNumber: 1 | 2 | 3; caseRange: string; description: string }[] | undefined;
+  let sectionIntro:
+    | {
+        blockNumber: 1 | 2 | 3;
+        caseRange: string;
+        description: string;
+        layoutKind: LayoutKind;
+      }
+    | undefined;
+  let blockSummaryForFinal:
+    | {
+        blockNumber: 1 | 2 | 3;
+        caseRange: string;
+        description: string;
+        layoutKind: LayoutKind;
+      }[]
+    | undefined;
 
   if (p.stage === 'practice') {
     const practiceCases = await store.getCases({ isPractice: true });
@@ -138,6 +167,15 @@ async function buildSessionState(p: Participant) {
         Math.min(practiceCases.length, TOTAL_PRACTICE_CASES)
       );
     }
+  } else if (p.stage === 'section_intro') {
+    const block = getBlockForCaseNumber(p.caseNumber);
+    const version = getVersionForBlock(p.group, block);
+    sectionIntro = {
+      blockNumber: block,
+      caseRange: block === 1 ? 'Cases 1–5' : block === 2 ? 'Cases 6–10' : 'Cases 11–15',
+      description: describeLayout(version),
+      layoutKind: versionToLayoutKind(version),
+    };
   } else if (p.stage === 'cases') {
     const studyCases = await store.getCases({ isPractice: false });
     const item = resolveStudyCaseForNumber(studyCases, p, p.caseNumber);
@@ -147,23 +185,22 @@ async function buildSessionState(p: Participant) {
       currentCase = toParticipantCasePayload(item, version, p.caseNumber, TOTAL_STUDY_CASES);
     }
   } else if (p.stage === 'final') {
-    // Plain-word descriptions referencing each section order (NO A/B/C labels revealed!)
-    const describe = (v: Version) => {
-      if (v === 'A') return 'Alert and glucose chart only';
-      if (v === 'B') return 'Alert, glucose chart, and "Why the AI gave this risk"';
-      return 'Alert, glucose chart, "Why the AI gave this risk", plus usual days, track record, and data limits';
-    };
-    blockSummaryForFinal = ([1, 2, 3] as const).map((block) => ({
-      blockNumber: block,
-      caseRange:
-        block === 1 ? 'Cases 1–5' : block === 2 ? 'Cases 6–10' : 'Cases 11–15',
-      description: describe(getVersionForBlock(p.group, block)),
-    }));
+    blockSummaryForFinal = ([1, 2, 3] as const).map((block) => {
+      const version = getVersionForBlock(p.group, block);
+      return {
+        blockNumber: block,
+        caseRange:
+          block === 1 ? 'Cases 1–5' : block === 2 ? 'Cases 6–10' : 'Cases 11–15',
+        description: describeLayout(version),
+        layoutKind: versionToLayoutKind(version),
+      };
+    });
   }
 
   return {
     participant: toPublicParticipant(p),
     currentCase,
+    sectionIntro,
     blockOptions: blockSummaryForFinal,
   };
 }
@@ -346,7 +383,7 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
     const updated = await store.updateParticipant(
       p.participantId,
       donePractice
-        ? { stage: 'cases', practiceIndex: nextIdx, caseNumber: 1 }
+        ? { stage: 'section_intro', practiceIndex: nextIdx, caseNumber: 1 }
         : { practiceIndex: nextIdx }
     );
     const state = await buildSessionState(updated!);
@@ -476,7 +513,7 @@ studyRouter.post('/survey', async (req: Request, res: Response) => {
   const nextPatch: Partial<Participant> =
     block === 3
       ? { stage: 'final', currentSurveyBlock: null }
-      : { stage: 'cases', currentSurveyBlock: null, caseNumber: block * CASES_PER_BLOCK + 1 };
+      : { stage: 'section_intro', currentSurveyBlock: null, caseNumber: block * CASES_PER_BLOCK + 1 };
 
   const updated = await store.updateParticipant(p.participantId, nextPatch);
   const state = await buildSessionState(updated!);
