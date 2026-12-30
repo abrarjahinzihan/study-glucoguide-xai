@@ -458,7 +458,8 @@ export function AdminPage({
                       <th className="py-2.5 pr-4">Avg time (s)</th>
                       <th className="py-2.5 pr-4">Trust (1–5)</th>
                       <th className="py-2.5 pr-4">NASA-TLX (0–100)</th>
-                      <th className="py-2.5">Favourite</th>
+                      <th className="py-2.5 pr-4">Avg rank (1–3)</th>
+                      <th className="py-2.5">Top-1 count</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -497,6 +498,9 @@ export function AdminPage({
                         </td>
                         <td className="py-3 pr-4">{vs.avgTrust !== null ? vs.avgTrust : '—'}</td>
                         <td className="py-3 pr-4">{vs.avgNasaTlx !== null ? vs.avgNasaTlx : '—'}</td>
+                        <td className="py-3 pr-4 font-semibold text-[#1c2b2d]">
+                          {vs.avgRank !== null ? vs.avgRank : '—'}
+                        </td>
                         <td className="py-3 font-semibold text-[#0c7c73]">{vs.favouriteCount}</td>
                       </tr>
                     ))}
