@@ -69,9 +69,11 @@ export interface SessionState {
 }
 
 export interface TrustScores {
-  trustedAlerts: number;
-  understoodReasons: number;
-  enoughInfo: number;
+  confidentWorksWell: number;
+  predictable: number;
+  canTrust: number;
+  reliable: number;
+  explanationAdequacy: number;
 }
 
 export interface NasaTlxScores {

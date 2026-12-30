@@ -227,3 +227,15 @@ input[type='range'].tlx-slider::-moz-range-thumb {
   box-shadow: 0 1px 4px rgba(12, 124, 115, 0.35);
   cursor: pointer;
 }
+
+input[type='range'].tlx-slider-empty::-webkit-slider-thumb {
+  background: #ffffff;
+  border: 2px dashed #8ea0a4;
+  box-shadow: none;
+}
+
+input[type='range'].tlx-slider-empty::-moz-range-thumb {
+  background: #ffffff;
+  border: 2px dashed #8ea0a4;
+  box-shadow: none;
+}
