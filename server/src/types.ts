@@ -77,11 +77,14 @@ export interface ParticipantCasePayload {
   isLowRiskNoAlert: boolean;
 }
 
+export type LayoutKind = 'alert_only' | 'alert_why' | 'alert_why_evidence';
+
 export type StudyStage =
   | 'consent'
   | 'about'
   | 'practice_intro'
   | 'practice'
+  | 'section_intro'
   | 'cases'
   | 'survey'
   | 'final'
@@ -109,6 +112,10 @@ export interface Participant {
   favouriteBlock?: 1 | 2 | 3;
   favouriteVersion?: Version;
   favouriteReason?: string;
+  /** Ranking 1..3 (1 = most helpful, 3 = least helpful) for each version */
+  rankA?: 1 | 2 | 3;
+  rankB?: 1 | 2 | 3;
+  rankC?: 1 | 2 | 3;
   startedAt: string;
   completedAt?: string;
 }
