@@ -7,7 +7,7 @@ dotenv.config();
 export const config = {
   port: Number(process.env.PORT || 4000),
   mongodbUri: process.env.MONGODB_URI || '',
-  adminKey: process.env.ADMIN_KEY || 'glucoguide-admin',
+  adminKey: (process.env.ADMIN_KEY || '').trim(),
   corsOrigin: process.env.CORS_ORIGIN || '',
   localDbPath: path.resolve(__dirname, '../data/local-db.json'),
 };

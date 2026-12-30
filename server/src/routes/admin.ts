@@ -19,6 +19,14 @@ import {
 export const adminRouter = Router();
 
 function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!config.adminKey) {
+    console.warn('[auth] Refusing /api/admin request because ADMIN_KEY is not set.');
+    res.status(503).json({
+      error: 'Researcher dashboard is disabled: ADMIN_KEY is not configured on the server.',
+    });
+    return;
+  }
+
   const headerKey = req.headers['x-admin-key'];
   const queryKey = req.query.key;
   const provided = typeof headerKey === 'string' ? headerKey : typeof queryKey === 'string' ? queryKey : '';

@@ -10,6 +10,12 @@ import { adminRouter } from './routes/admin';
 import { studyRouter } from './routes/study';
 
 async function start() {
+  if (!config.adminKey) {
+    console.warn(
+      '[auth] WARNING: ADMIN_KEY is not set. All /api/admin requests will be refused until ADMIN_KEY is configured.'
+    );
+  }
+
   const mode = await connectDatabase();
 
   // Auto-seed if case bank is empty so the website works immediately on first boot
