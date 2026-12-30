@@ -107,9 +107,11 @@ const BlockSurveySchema = new Schema<BlockSurvey & Document>(
     blockNumber: { type: Number, enum: [1, 2, 3], required: true },
     version: { type: String, enum: ['A', 'B', 'C'], required: true },
     trust: {
-      trustedAlerts: { type: Number, min: 1, max: 5, required: true },
-      understoodReasons: { type: Number, min: 1, max: 5, required: true },
-      enoughInfo: { type: Number, min: 1, max: 5, required: true },
+      confidentWorksWell: { type: Number, min: 1, max: 5, required: true },
+      predictable: { type: Number, min: 1, max: 5, required: true },
+      canTrust: { type: Number, min: 1, max: 5, required: true },
+      reliable: { type: Number, min: 1, max: 5, required: true },
+      explanationAdequacy: { type: Number, min: 1, max: 5, required: true },
     },
     nasaTlx: {
       mentalDemand: { type: Number, min: 0, max: 100, required: true },

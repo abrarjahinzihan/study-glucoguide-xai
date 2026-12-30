@@ -138,9 +138,13 @@ export interface NasaTlxScores {
 }
 
 export interface TrustScores {
-  trustedAlerts: number; // 1..5
-  understoodReasons: number; // 1..5
-  enoughInfo: number; // 1..5
+  // 4 items adapted from Hoffman et al. (2018), Trust Scale for XAI (1–5)
+  confidentWorksWell: number;
+  predictable: number;
+  canTrust: number;
+  reliable: number;
+  // 5th item kept separately as explanation adequacy (1–5)
+  explanationAdequacy: number;
 }
 
 export interface BlockSurvey {

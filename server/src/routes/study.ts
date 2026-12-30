@@ -408,21 +408,25 @@ studyRouter.post('/survey', async (req: Request, res: Response) => {
 
   const { trust, nasaTlx, timeTakenMs } = req.body ?? {};
   const validTrust = (v: unknown) => {
+    if (v === null || v === undefined || v === '') return false;
     const n = Number(v);
     return Number.isInteger(n) && n >= 1 && n <= 5;
   };
   const validTlx = (v: unknown) => {
+    if (v === null || v === undefined || v === '') return false;
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 && n <= 100;
   };
 
   if (
     !trust ||
-    !validTrust(trust.trustedAlerts) ||
-    !validTrust(trust.understoodReasons) ||
-    !validTrust(trust.enoughInfo)
+    !validTrust(trust.confidentWorksWell) ||
+    !validTrust(trust.predictable) ||
+    !validTrust(trust.canTrust) ||
+    !validTrust(trust.reliable) ||
+    !validTrust(trust.explanationAdequacy)
   ) {
-    res.status(400).json({ error: 'Please answer all 3 trust questions (1–5).' });
+    res.status(400).json({ error: 'Please answer all 5 trust and adequacy questions (1–5).' });
     return;
   }
 
@@ -449,9 +453,11 @@ studyRouter.post('/survey', async (req: Request, res: Response) => {
     blockNumber: block,
     version,
     trust: {
-      trustedAlerts: Number(trust.trustedAlerts),
-      understoodReasons: Number(trust.understoodReasons),
-      enoughInfo: Number(trust.enoughInfo),
+      confidentWorksWell: Number(trust.confidentWorksWell),
+      predictable: Number(trust.predictable),
+      canTrust: Number(trust.canTrust),
+      reliable: Number(trust.reliable),
+      explanationAdequacy: Number(trust.explanationAdequacy),
     },
     nasaTlx: {
       mentalDemand: Math.round(Number(nasaTlx.mentalDemand)),
