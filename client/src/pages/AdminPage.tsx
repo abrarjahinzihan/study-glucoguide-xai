@@ -10,7 +10,6 @@ import {
   Lock,
   LogOut,
   RefreshCw,
-  RotateCcw,
   Trash2,
   Upload,
   Users,
@@ -69,7 +68,7 @@ export function AdminPage({
   const [previewCase, setPreviewCase] = useState<AdminCaseItem | null>(null);
 
   const [csvText, setCsvText] = useState('');
-  const [importMode, setImportMode] = useState<'upsert' | 'replace'>('upsert');
+  const [importMode, setImportMode] = useState<'upsert' | 'replace'>('replace');
   const [importResult, setImportResult] = useState<{
     imported?: number;
     errors?: string[];
@@ -192,23 +191,6 @@ export function AdminPage({
     }
   };
 
-  const handleResetSeed = async () => {
-    if (
-      !window.confirm(
-        'Reset the case bank back to the default 3 practice + 15 study cases? Participant responses are kept.'
-      )
-    ) {
-      return;
-    }
-    try {
-      const res = await adminApi.resetSeed(adminKey);
-      showToast(`Restored ${res.count} default cases`);
-      await loadData(adminKey);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Reset failed');
-    }
-  };
-
   const downloadTemplate = () => {
     const blob = new Blob([SAMPLE_CSV_HEADER], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -324,6 +306,14 @@ export function AdminPage({
       </header>
 
       <main className="mx-auto max-w-[1180px] px-4 pt-5 sm:px-5 sm:pt-6">
+        {overview.storageMode !== 'mongodb' && (
+          <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-[13.5px] font-semibold text-red-800">
+            WARNING: Server is running in <code>{overview.storageMode}</code> mode (not{' '}
+            <code>mongodb</code>). Participant answers and imported cases may be lost when the
+            server restarts!
+          </div>
+        )}
+
         {toast && (
           <div className="mb-4 rounded-lg border border-[#0c7c73]/30 bg-[#eaf5f4] px-4 py-2.5 text-[13.5px] font-medium text-[#0c7c73]">
             {toast}
@@ -528,7 +518,7 @@ export function AdminPage({
                   onClick={() => void handleDeleteAllParticipants()}
                   className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-[12.5px] font-semibold text-rose-700 hover:bg-rose-100"
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete all participants
+                  <Trash2 className="h-3.5 w-3.5" /> Delete all participants and responses
                 </button>
               )}
             </div>
@@ -625,13 +615,6 @@ export function AdminPage({
                   never sent to participants.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleResetSeed}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#d6e0e2] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#2f4145] hover:border-[#0c7c73]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset default 18 cases
-              </button>
             </div>
 
             <div className="overflow-x-auto">

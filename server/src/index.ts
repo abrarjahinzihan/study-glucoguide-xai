@@ -18,11 +18,13 @@ async function start() {
 
   const mode = await connectDatabase();
 
-  // Auto-seed if case bank is empty so the website works immediately on first boot
-  const existingCount = await store.getCaseCount();
-  if (existingCount === 0) {
-    await store.replaceCases(SEED_CASES);
-    console.log(`[seed] Auto-seeded ${SEED_CASES.length} cases (3 practice + 15 study).`);
+  // Only auto-seed demo cases in local-json dev mode; never auto-seed MongoDB
+  if (mode === 'local-json') {
+    const existingCount = await store.getCaseCount();
+    if (existingCount === 0) {
+      await store.replaceCases(SEED_CASES);
+      console.log(`[seed] Auto-seeded ${SEED_CASES.length} cases (3 practice + 15 study).`);
+    }
   }
 
   const app = express();
