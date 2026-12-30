@@ -23,7 +23,7 @@ Full-stack **MERN + TypeScript** clinical AI user study website prepared from th
   - **Auto-save & resume**: every answer, confidence rating (1–5), time taken (`ms`), trust rating, NASA-TLX rating, and preference is saved automatically to the backend.
 
 - **Researcher Dashboard** (`/admin`)
-  - Default admin key: `glucoguide-admin` (override via `ADMIN_KEY` in `server/.env`).
+  - Protected by `ADMIN_KEY` (must be set in `server/.env` or Render environment variables; admin access is refused if unset).
   - Live **Version A vs B vs C** comparison: accuracy, agree rate, average confidence, average time taken, trust average, NASA-TLX overall score, and favourite counts.
   - **Participant table** with per-participant scored breakdown (including `near miss` flags for peak glucose 170–179 mg/dL).
   - **Case Bank viewer** displaying all 18 cases (3 practice + 15 study) with hidden scoring fields and visual preview.

@@ -232,7 +232,7 @@ export function AdminPage({
                 type="password"
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
-                placeholder="Default: glucoguide-admin"
+                placeholder="Enter researcher admin key"
                 className="w-full rounded-md border border-[#cdd8db] bg-white px-3 py-2 text-[14px] text-[#1c2b2d] focus:border-[#0c7c73] focus:outline-none focus:ring-1 focus:ring-[#0c7c73]"
               />
             </div>
