@@ -36,8 +36,24 @@ export function computeNasaOverall(nasa: NasaTlxScores): number {
 }
 
 export function computeTrustAverage(survey: BlockSurvey): number {
-  const { trustedAlerts, understoodReasons, enoughInfo } = survey.trust;
-  return Math.round(((trustedAlerts + understoodReasons + enoughInfo) / 3) * 100) / 100;
+  const t = survey.trust as unknown as Record<string, number>;
+  if (
+    typeof t.confidentWorksWell === 'number' &&
+    typeof t.predictable === 'number' &&
+    typeof t.canTrust === 'number' &&
+    typeof t.reliable === 'number'
+  ) {
+    return (
+      Math.round(
+        ((t.confidentWorksWell + t.predictable + t.canTrust + t.reliable) / 4) * 100
+      ) / 100
+    );
+  }
+  const legacy = [t.trustedAlerts, t.understoodReasons, t.enoughInfo].filter(
+    (v) => typeof v === 'number'
+  );
+  if (legacy.length === 0) return 0;
+  return Math.round((legacy.reduce((a, b) => a + b, 0) / legacy.length) * 100) / 100;
 }
 
 export interface VersionStats {
@@ -329,10 +345,12 @@ export function buildSurveysCsv(surveys: BlockSurvey[]): string {
     'group',
     'blockNumber',
     'version',
-    'trust_trustedAlerts',
-    'trust_understoodReasons',
-    'trust_enoughInfo',
+    'trust_confidentWorksWell',
+    'trust_predictable',
+    'trust_canTrust',
+    'trust_reliable',
     'trust_average',
+    'explanation_adequacy',
     'nasa_mentalDemand',
     'nasa_physicalDemand',
     'nasa_temporalDemand',
@@ -349,10 +367,12 @@ export function buildSurveysCsv(surveys: BlockSurvey[]): string {
     s.group,
     s.blockNumber,
     s.version,
-    s.trust.trustedAlerts,
-    s.trust.understoodReasons,
-    s.trust.enoughInfo,
+    s.trust.confidentWorksWell ?? '',
+    s.trust.predictable ?? '',
+    s.trust.canTrust ?? '',
+    s.trust.reliable ?? '',
     computeTrustAverage(s),
+    s.trust.explanationAdequacy ?? '',
     s.nasaTlx.mentalDemand,
     s.nasaTlx.physicalDemand,
     s.nasaTlx.temporalDemand,
