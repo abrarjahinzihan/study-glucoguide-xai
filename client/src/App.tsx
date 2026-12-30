@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import {
   clearSessionToken,
   getSavedSessionToken,
@@ -13,17 +13,10 @@ import { BlockSurveyPage } from './pages/BlockSurveyPage';
 import { FinalPage } from './pages/FinalPage';
 import { PracticeIntroPage } from './pages/PracticeIntroPage';
 import { WelcomePage } from './pages/WelcomePage';
-import { ThemeSelector } from './components/ThemeSelector';
 import { applyTheme, getSavedTheme, type ThemeId } from './theme';
 import type { NasaTlxScores, SessionState, TrustScores } from './types';
 
-function StudyApp({
-  theme,
-  onThemeChange,
-}: {
-  theme: ThemeId;
-  onThemeChange: (t: ThemeId) => void;
-}) {
+function StudyApp() {
   const [token, setToken] = useState<string>(() => getSavedSessionToken());
   const [session, setSession] = useState<SessionState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -284,10 +277,6 @@ function StudyApp({
 
   return (
     <div className="theme-page flex min-h-screen flex-col justify-between px-3 py-4 sm:px-6 sm:py-8">
-      <div className="mx-auto mb-3 flex w-full max-w-[980px] justify-end">
-        <ThemeSelector theme={theme} onChange={onThemeChange} />
-      </div>
-
       <main className="my-auto w-full">{renderStage()}</main>
 
       <footer className="mx-auto mt-6 flex w-full max-w-[980px] flex-wrap items-center justify-between gap-2 px-1 text-[12px] text-[#7a8b8f] sm:mt-8">
@@ -300,34 +289,41 @@ function StudyApp({
   );
 }
 
-export default function App() {
-  const [theme, setTheme] = useState<ThemeId>(() => getSavedTheme());
+function AppRoutes() {
+  const location = useLocation();
+  const [adminTheme, setAdminTheme] = useState<ThemeId>(() => getSavedTheme());
+  const isAdminRoute = location.pathname.startsWith('/admin');
 
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    if (isAdminRoute) {
+      applyTheme(adminTheme);
+    } else {
+      // Keep a single fixed theme for all participants to avoid visual confounding
+      document.documentElement.setAttribute('data-theme', 'paper');
+    }
+  }, [isAdminRoute, adminTheme]);
 
-  const handleThemeChange = (next: ThemeId) => {
-    setTheme(next);
+  const handleAdminThemeChange = (next: ThemeId) => {
+    setAdminTheme(next);
     applyTheme(next);
   };
 
   return (
+    <Routes>
+      <Route path="/" element={<StudyApp />} />
+      <Route
+        path="/admin"
+        element={<AdminPage theme={adminTheme} onThemeChange={handleAdminThemeChange} />}
+      />
+      <Route path="*" element={<StudyApp />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
     <BrowserRouter>
-      <Routes>
-        <Route
-          path="/"
-          element={<StudyApp theme={theme} onThemeChange={handleThemeChange} />}
-        />
-        <Route
-          path="/admin"
-          element={<AdminPage theme={theme} onThemeChange={handleThemeChange} />}
-        />
-        <Route
-          path="*"
-          element={<StudyApp theme={theme} onThemeChange={handleThemeChange} />}
-        />
-      </Routes>
+      <AppRoutes />
     </BrowserRouter>
   );
 }
