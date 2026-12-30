@@ -71,6 +71,7 @@ export interface VersionStats {
   nearMissFalseAlarmAgreePct: number;
   avgTrust: number | null;
   avgNasaTlx: number | null;
+  avgRank: number | null;
   favouriteCount: number;
   surveyCount: number;
 }
@@ -186,6 +187,14 @@ export function buildAnalytics(
           ) / 10
         : null;
 
+    const rankValues = participants
+      .map((p) => (version === 'A' ? p.rankA : version === 'B' ? p.rankB : p.rankC))
+      .filter((r): r is 1 | 2 | 3 => r === 1 || r === 2 || r === 3);
+    const avgRank =
+      rankValues.length > 0
+        ? Math.round((rankValues.reduce((a, b) => a + b, 0) / rankValues.length) * 100) / 100
+        : null;
+
     return {
       version,
       responsesCount: vResponses.length,
@@ -202,6 +211,7 @@ export function buildAnalytics(
         nearMissCount > 0 ? Math.round((nearMissAgree / nearMissCount) * 1000) / 10 : 0,
       avgTrust,
       avgNasaTlx,
+      avgRank,
       favouriteCount: favCount,
       surveyCount: vSurveys.length,
     };
@@ -309,6 +319,9 @@ export function buildParticipantsCsv(
     'wrongAlertAccuracyPct',
     'favouriteBlock',
     'favouriteVersion',
+    'rankA',
+    'rankB',
+    'rankC',
     'favouriteReason',
     'startedAt',
     'completedAt',
@@ -330,6 +343,9 @@ export function buildParticipantsCsv(
       acc.wrongAlertAccuracyPct ?? '',
       p.favouriteBlock ?? '',
       p.favouriteVersion ?? '',
+      p.rankA ?? '',
+      p.rankB ?? '',
+      p.rankC ?? '',
       p.favouriteReason ?? '',
       p.startedAt,
       p.completedAt ?? '',
