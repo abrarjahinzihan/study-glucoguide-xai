@@ -12,6 +12,7 @@ import { AdminPage } from './pages/AdminPage';
 import { BlockSurveyPage } from './pages/BlockSurveyPage';
 import { FinalPage } from './pages/FinalPage';
 import { PracticeIntroPage } from './pages/PracticeIntroPage';
+import { SectionIntroPage } from './pages/SectionIntroPage';
 import { WelcomePage } from './pages/WelcomePage';
 import { applyTheme, getSavedTheme, type ThemeId } from './theme';
 import type { NasaTlxScores, SessionState, TrustScores } from './types';
@@ -122,6 +123,19 @@ function StudyApp() {
     }
   };
 
+  const handleBeginSection = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const state = await studyApi.beginSection(token);
+      setSession(state);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start section.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleCaseAnswer = async (payload: {
     caseId: string;
     decision: 'agree' | 'disagree';
@@ -165,7 +179,7 @@ function StudyApp() {
   };
 
   const handleFinish = async (payload: {
-    favouriteBlock: 1 | 2 | 3;
+    ranksByBlock: Record<1 | 2 | 3, 1 | 2 | 3>;
     favouriteReason?: string;
   }) => {
     setLoading(true);
@@ -201,7 +215,7 @@ function StudyApp() {
       );
     }
 
-    const { participant, currentCase, blockOptions } = session;
+    const { participant, currentCase, sectionIntro, blockOptions } = session;
 
     switch (participant.stage) {
       case 'about':
@@ -219,6 +233,17 @@ function StudyApp() {
             participantId={participant.participantId}
             loading={loading}
             onStart={() => void handleBeginPractice()}
+          />
+        );
+      case 'section_intro':
+        if (!sectionIntro) return null;
+        return (
+          <SectionIntroPage
+            participantId={participant.participantId}
+            sectionIntro={sectionIntro}
+            loading={loading}
+            onStart={() => void handleBeginSection()}
+            error={error}
           />
         );
       case 'practice':
