@@ -150,8 +150,8 @@ async function buildSessionState(p: Participant) {
     // Plain-word descriptions referencing each section order (NO A/B/C labels revealed!)
     const describe = (v: Version) => {
       if (v === 'A') return 'Alert and glucose chart only';
-      if (v === 'B') return 'Alert, glucose chart, and "Why the AI warned"';
-      return 'Alert, glucose chart, "Why the AI warned", plus usual days, track record, and data limits';
+      if (v === 'B') return 'Alert, glucose chart, and "Why the AI gave this risk"';
+      return 'Alert, glucose chart, "Why the AI gave this risk", plus usual days, track record, and data limits';
     };
     blockSummaryForFinal = ([1, 2, 3] as const).map((block) => ({
       blockNumber: block,

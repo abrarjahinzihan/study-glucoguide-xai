@@ -882,8 +882,14 @@ export function AdminPage({
                         Block {s.blockNumber} · Version {s.version}
                       </div>
                       <div className="mt-1">
-                        Trust avg: <strong>{s.trustAverage}/5</strong> ({s.trust.trustedAlerts},{' '}
-                        {s.trust.understoodReasons}, {s.trust.enoughInfo})
+                        Trust avg (1–5): <strong>{s.trustAverage}/5</strong>
+                        <div className="text-[11.5px] text-[#55676b]">
+                          Confident {s.trust.confidentWorksWell}, Predictable {s.trust.predictable},
+                          Trust {s.trust.canTrust}, Reliable {s.trust.reliable}
+                        </div>
+                      </div>
+                      <div className="mt-1">
+                        Explanation adequacy: <strong>{s.trust.explanationAdequacy}/5</strong>
                       </div>
                       <div className="mt-1">
                         NASA-TLX avg: <strong>{s.nasaOverall}/100</strong>
@@ -935,7 +941,7 @@ export function AdminPage({
               <GlucoseChart data={previewCase.glucoseHistory} compact />
               <div className="space-y-2.5">
                 <div className="rounded-lg bg-[#eff4f4] p-3 text-[13px]">
-                  <div className="mb-1 font-bold">Why the AI warned</div>
+                  <div className="mb-1 font-bold">Why the AI gave this risk</div>
                   {previewCase.topReasons.map((r, i) => (
                     <div key={i}>
                       {r.direction === 'up' ? '↑' : '↓'} {r.text}

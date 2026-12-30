@@ -95,7 +95,7 @@ export function CaseScreen({
               {caseData.showWhyPanel && (
                 <div className="rounded-lg bg-[#eff4f4] px-4 py-3.5">
                   <h3 className="mb-2 text-[13.5px] font-bold text-[#1c2b2d]">
-                    Why the AI warned
+                    Why the AI gave this risk
                   </h3>
                   <ul className="space-y-1.5 text-[13.5px] text-[#283a3d]">
                     {(caseData.topReasons ?? []).map((reason, idx) => (
