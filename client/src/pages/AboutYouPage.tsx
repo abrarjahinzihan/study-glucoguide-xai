@@ -14,6 +14,7 @@ interface AboutYouPageProps {
 }
 
 const ROLE_OPTIONS = [
+  'Final-year MBBS student',
   'Medical student',
   'Resident / Junior doctor',
   'Physician / Endocrinologist',
