@@ -546,7 +546,7 @@ studyRouter.post('/survey', async (req: Request, res: Response) => {
 
 /**
  * POST /api/study/finish
- * Saves favourite version (selected by block number so participant never sees A/B/C) and completes study.
+ * Saves 1..3 layout rankings (each rank used once, 1 = most helpful) and completes study.
  */
 studyRouter.post('/finish', async (req: Request, res: Response) => {
   const p = await requireParticipant(req, res);
@@ -557,21 +557,54 @@ studyRouter.post('/finish', async (req: Request, res: Response) => {
     return;
   }
 
-  const blockNum = Number(req.body?.favouriteBlock);
-  if (blockNum !== 1 && blockNum !== 2 && blockNum !== 3) {
-    res.status(400).json({ error: 'Please choose your favourite section.' });
+  const ranksByBlock = req.body?.ranksByBlock;
+  if (!ranksByBlock || typeof ranksByBlock !== 'object') {
+    res.status(400).json({ error: 'Please rank all three layouts from 1 to 3.' });
     return;
   }
 
-  const reason = typeof req.body?.favouriteReason === 'string'
-    ? req.body.favouriteReason.trim().slice(0, 1000)
-    : undefined;
+  const r1 = Number(ranksByBlock[1] ?? ranksByBlock['1']);
+  const r2 = Number(ranksByBlock[2] ?? ranksByBlock['2']);
+  const r3 = Number(ranksByBlock[3] ?? ranksByBlock['3']);
+  const validSet = new Set([1, 2, 3]);
+  if (!validSet.has(r1) || !validSet.has(r2) || !validSet.has(r3) || new Set([r1, r2, r3]).size !== 3) {
+    res.status(400).json({ error: 'Each rank (1, 2, and 3) must be used once.' });
+    return;
+  }
 
-  const favouriteVersion = getVersionForBlock(p.group, blockNum);
+  const blockRankMap: Record<1 | 2 | 3, 1 | 2 | 3> = {
+    1: r1 as 1 | 2 | 3,
+    2: r2 as 1 | 2 | 3,
+    3: r3 as 1 | 2 | 3,
+  };
+
+  let rankA: 1 | 2 | 3 = 1;
+  let rankB: 1 | 2 | 3 = 2;
+  let rankC: 1 | 2 | 3 = 3;
+  let favouriteBlock: 1 | 2 | 3 = 1;
+
+  ([1, 2, 3] as const).forEach((block) => {
+    const version = getVersionForBlock(p.group, block);
+    const rank = blockRankMap[block];
+    if (version === 'A') rankA = rank;
+    if (version === 'B') rankB = rank;
+    if (version === 'C') rankC = rank;
+    if (rank === 1) favouriteBlock = block;
+  });
+
+  const reason =
+    typeof req.body?.favouriteReason === 'string'
+      ? req.body.favouriteReason.trim().slice(0, 1000)
+      : undefined;
+
+  const favouriteVersion = getVersionForBlock(p.group, favouriteBlock);
   const updated = await store.updateParticipant(p.participantId, {
-    favouriteBlock: blockNum,
+    favouriteBlock,
     favouriteVersion,
     favouriteReason: reason,
+    rankA,
+    rankB,
+    rankC,
     stage: 'done',
     completedAt: new Date().toISOString(),
   });
