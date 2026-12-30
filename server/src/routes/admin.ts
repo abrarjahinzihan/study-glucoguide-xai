@@ -142,6 +142,15 @@ adminRouter.get('/participants/:id', async (req: Request, res: Response) => {
 });
 
 /**
+ * DELETE /api/admin/participants
+ * Clears all participants, responses, and surveys (e.g. before starting real data collection).
+ */
+adminRouter.delete('/participants', async (_req: Request, res: Response) => {
+  const deleted = await store.deleteAllParticipants();
+  res.json({ ok: true, deleted });
+});
+
+/**
  * DELETE /api/admin/participants/:id
  * Remove a test participant and their responses/surveys.
  */

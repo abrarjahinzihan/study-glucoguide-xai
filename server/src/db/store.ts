@@ -215,6 +215,28 @@ export const store = {
     return db.participants.length < before;
   },
 
+  async deleteAllParticipants(): Promise<number> {
+    if (getStorageMode() === 'mongodb') {
+      const res = await ParticipantModel.deleteMany({});
+      await ResponseModel.deleteMany({});
+      await BlockSurveyModel.deleteMany({});
+      await CounterModel.findOneAndUpdate(
+        { key: 'participantNum' },
+        { $set: { value: 0 } },
+        { upsert: true }
+      );
+      return res.deletedCount ?? 0;
+    }
+    const db = readLocal();
+    const count = db.participants.length;
+    db.participants = [];
+    db.responses = [];
+    db.surveys = [];
+    db.nextParticipantNum = 1;
+    writeLocal(db);
+    return count;
+  },
+
   async saveResponse(response: CaseResponse): Promise<CaseResponse> {
     if (getStorageMode() === 'mongodb') {
       const doc = await ResponseModel.findOneAndUpdate(
