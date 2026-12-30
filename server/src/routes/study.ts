@@ -334,6 +334,30 @@ studyRouter.post('/begin-practice', async (req: Request, res: Response) => {
 });
 
 /**
+ * POST /api/study/begin-section
+ * Moves from section_intro screen into the first case of that section.
+ */
+studyRouter.post('/begin-section', async (req: Request, res: Response) => {
+  const p = await requireParticipant(req, res);
+  if (!p) return;
+
+  if (p.stage !== 'section_intro') {
+    res.status(400).json({ error: 'Not currently on a section intro screen.' });
+    return;
+  }
+
+  const updated = await store.updateParticipant(p.participantId, {
+    stage: 'cases',
+  });
+  if (!updated) {
+    res.status(404).json({ error: 'Participant not found.' });
+    return;
+  }
+  const state = await buildSessionState(updated);
+  res.json(state);
+});
+
+/**
  * POST /api/study/answer
  * Saves Agree/Disagree, confidence (1–5), and time taken (ms) for current case or practice case.
  */
