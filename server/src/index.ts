@@ -15,6 +15,11 @@ async function start() {
       '[auth] WARNING: ADMIN_KEY is not set. All /api/admin requests will be refused until ADMIN_KEY is configured.'
     );
   }
+  if (!config.googleClientId || !config.participantHashSecret) {
+    console.warn(
+      '[auth] WARNING: GOOGLE_CLIENT_ID or PARTICIPANT_HASH_SECRET is not set. Google Sign-In is disabled until both are configured.'
+    );
+  }
 
   const mode = await connectDatabase();
 
