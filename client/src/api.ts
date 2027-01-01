@@ -93,6 +93,18 @@ export const studyApi = {
     });
   },
 
+  googleSignIn(
+    idToken: string
+  ): Promise<
+    | { status: 'already_done' }
+    | ({ status: 'resume' | 'new'; sessionToken: string } & SessionState)
+  > {
+    return apiFetch('/api/study/google-signin', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
+    });
+  },
+
   reconsent(token: string): Promise<SessionState> {
     return apiFetch<SessionState>('/api/study/reconsent', {
       method: 'POST',
@@ -138,6 +150,9 @@ export const studyApi = {
       decision: 'agree' | 'disagree';
       confidence: 1 | 2 | 3 | 4 | 5;
       timeTakenMs: number;
+      ownGuess?: 'yes' | 'no';
+      ownGuessTimeMs?: number;
+      aiStepTimeMs?: number;
     }
   ): Promise<SessionState> {
     return apiFetch<SessionState>('/api/study/answer', {
@@ -209,6 +224,16 @@ export const adminApi = {
   deleteParticipant(key: string, participantId: string): Promise<{ ok: boolean }> {
     return apiFetch<{ ok: boolean }>(`/api/admin/participants/${participantId}`, {
       method: 'DELETE',
+      headers: { 'x-admin-key': key },
+    });
+  },
+
+  resetParticipantSignIn(
+    key: string,
+    participantId: string
+  ): Promise<{ ok: boolean; participantId: string }> {
+    return apiFetch(`/api/admin/participants/${participantId}/reset-signin`, {
+      method: 'POST',
       headers: { 'x-admin-key': key },
     });
   },
