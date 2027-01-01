@@ -235,13 +235,14 @@ async function requireParticipant(req: Request, res: Response): Promise<Particip
  * Creates a new anonymous participant after consent ("I agree").
  * Auto-assigns participant ID (P01, P02, ...) and counterbalanced group (1, 2, or 3).
  */
-studyRouter.post('/start', async (_req: Request, res: Response) => {
+studyRouter.post('/start', async (req: Request, res: Response) => {
   try {
     const num = await store.getNextParticipantNumber();
     const participantId = `P${String(num).padStart(2, '0')}`;
     const group = (((num - 1) % 3) + 1) as GroupNumber;
     const now = new Date().toISOString();
     const sessionToken = crypto.randomBytes(24).toString('hex');
+    const participantType = req.body?.isTest === true ? 'Test' : 'Real';
 
     const studyCases = await store.getCases({ isPractice: false });
     const caseOrder = buildShuffledCaseOrder(studyCases);
@@ -251,6 +252,7 @@ studyRouter.post('/start', async (_req: Request, res: Response) => {
       participantNum: num,
       sessionToken,
       group,
+      participantType,
       consentedAt: now,
       stage: 'about',
       practiceIndex: 0,
