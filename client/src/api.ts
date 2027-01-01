@@ -62,6 +62,13 @@ export const studyApi = {
     return apiFetch<SessionState>('/api/study/start', { method: 'POST' });
   },
 
+  reconsent(token: string): Promise<SessionState> {
+    return apiFetch<SessionState>('/api/study/reconsent', {
+      method: 'POST',
+      headers: { 'x-session-token': token },
+    });
+  },
+
   getSession(token: string): Promise<SessionState> {
     return apiFetch<SessionState>('/api/study/session', {
       headers: { 'x-session-token': token },

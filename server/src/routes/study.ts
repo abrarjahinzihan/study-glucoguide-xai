@@ -337,8 +337,22 @@ studyRouter.post('/begin-practice', async (req: Request, res: Response) => {
 });
 
 /**
+ * POST /api/study/reconsent
+ * Returns an existing participant from consent back to about without creating a new participant.
+ */
+studyRouter.post('/reconsent', async (req: Request, res: Response) => {
+  const p = await requireParticipant(req, res);
+  if (!p) return;
+
+  const updated = await store.updateParticipant(p.participantId, { stage: 'about' });
+  const state = await buildSessionState(updated!);
+  res.json(state);
+});
+
+/**
  * POST /api/study/back
  * Goes back one step within the allowed scope:
+ * - about -> consent (same participant, never creates a new one)
  * - practice_intro (Screen Guide) -> about
  * - cases (caseNumber === 1) -> practice_intro (Screen Guide)
  * - cases (caseInBlock > 1) -> previous case in the CURRENT part of 5 only
@@ -347,6 +361,13 @@ studyRouter.post('/begin-practice', async (req: Request, res: Response) => {
 studyRouter.post('/back', async (req: Request, res: Response) => {
   const p = await requireParticipant(req, res);
   if (!p) return;
+
+  if (p.stage === 'about') {
+    const updated = await store.updateParticipant(p.participantId, { stage: 'consent' });
+    const state = await buildSessionState(updated!);
+    res.json(state);
+    return;
+  }
 
   if (p.stage === 'practice_intro') {
     const updated = await store.updateParticipant(p.participantId, { stage: 'about' });

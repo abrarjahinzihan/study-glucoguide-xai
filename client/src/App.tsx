@@ -61,6 +61,11 @@ function StudyApp({
     setLoading(true);
     setError(null);
     try {
+      if (token && session?.participant.stage === 'consent') {
+        const state = await studyApi.reconsent(token);
+        setSession(state);
+        return;
+      }
       const state = await studyApi.start();
       if (state.sessionToken) {
         saveSessionToken(state.sessionToken);
@@ -169,6 +174,7 @@ function StudyApp({
 
       const stage = session.participant.stage;
       const canGoBackHere =
+        stage === 'about' ||
         stage === 'practice_intro' ||
         stage === 'survey' ||
         (stage === 'cases' && Boolean(session.currentCase?.canGoBack));
@@ -289,6 +295,7 @@ function StudyApp({
             initialAbout={participant.about}
             submitting={loading}
             onSubmit={(p) => void handleAboutSubmit(p)}
+            onBack={() => void handleBack()}
             error={error}
           />
         );
