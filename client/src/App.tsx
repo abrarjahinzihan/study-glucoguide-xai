@@ -33,28 +33,26 @@ function StudyApp({
   const [hasSavedToken, setHasSavedToken] = useState(() => Boolean(getSavedSessionToken()));
   const lastStepKeyRef = useRef<string>('');
 
-  // Auto-resume only if user clicks Resume, or silently check validity
+  // Always start on the Welcome page; silently check if a previous session can be resumed
   useEffect(() => {
     const saved = getSavedSessionToken();
     if (!saved) return;
-    setInitializing(true);
     studyApi
       .getSession(saved)
       .then((state) => {
-        // Keep session resumable on Welcome if not started yet, or jump straight back into active study
-        if (state.participant.stage !== 'consent' && state.participant.stage !== 'done') {
-          setSession(state);
-          setToken(saved);
-        } else {
+        if (state.participant.stage !== 'done') {
           setHasSavedToken(true);
+        } else {
+          clearSessionToken();
+          setToken('');
+          setHasSavedToken(false);
         }
       })
       .catch(() => {
         clearSessionToken();
         setToken('');
         setHasSavedToken(false);
-      })
-      .finally(() => setInitializing(false));
+      });
   }, []);
 
   const handleStartNew = async () => {
