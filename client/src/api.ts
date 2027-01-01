@@ -3,12 +3,40 @@ import type {
   AdminOverview,
   AdminParticipantDetail,
   NasaTlxScores,
+  ParticipantFilter,
+  ParticipantType,
   SessionState,
   TrustScores,
 } from './types';
 
 const SESSION_KEY = 'glucoguide_session_token';
+const COMPLETED_KEY = 'glucoguide_completed';
 const ADMIN_KEY_STORAGE = 'glucoguide_admin_key';
+
+export interface CompletedFlag {
+  participantId: string;
+  date: string;
+}
+
+export function getCompletedFlag(): CompletedFlag | null {
+  try {
+    const raw = localStorage.getItem(COMPLETED_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CompletedFlag;
+    if (parsed && parsed.participantId) return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCompletedFlag(participantId: string): void {
+  const payload: CompletedFlag = {
+    participantId,
+    date: new Date().toISOString(),
+  };
+  localStorage.setItem(COMPLETED_KEY, JSON.stringify(payload));
+}
 
 export function getSavedSessionToken(): string {
   return localStorage.getItem(SESSION_KEY) ?? '';
@@ -58,8 +86,11 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const studyApi = {
-  start(): Promise<SessionState> {
-    return apiFetch<SessionState>('/api/study/start', { method: 'POST' });
+  start(isTest = false): Promise<SessionState> {
+    return apiFetch<SessionState>('/api/study/start', {
+      method: 'POST',
+      body: JSON.stringify({ isTest }),
+    });
   },
 
   reconsent(token: string): Promise<SessionState> {
@@ -144,9 +175,28 @@ export const studyApi = {
 };
 
 export const adminApi = {
-  getOverview(key: string, answerMode: 'first' | 'final' = 'first'): Promise<AdminOverview> {
-    return apiFetch<AdminOverview>(`/api/admin/overview?answerMode=${answerMode}`, {
+  getOverview(
+    key: string,
+    answerMode: 'first' | 'final' = 'first',
+    participantFilter: ParticipantFilter = 'real'
+  ): Promise<AdminOverview> {
+    return apiFetch<AdminOverview>(
+      `/api/admin/overview?answerMode=${answerMode}&participantFilter=${participantFilter}`,
+      {
+        headers: { 'x-admin-key': key },
+      }
+    );
+  },
+
+  updateParticipantType(
+    key: string,
+    participantId: string,
+    participantType: ParticipantType
+  ): Promise<{ ok: boolean; participantId: string; participantType: ParticipantType }> {
+    return apiFetch(`/api/admin/participants/${participantId}/type`, {
+      method: 'PATCH',
       headers: { 'x-admin-key': key },
+      body: JSON.stringify({ participantType }),
     });
   },
 
