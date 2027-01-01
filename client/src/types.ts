@@ -2,6 +2,7 @@ export type LayoutKind = 'alert_only' | 'alert_why' | 'alert_why_evidence';
 
 export type StudyStage =
   | 'consent'
+  | 'signin'
   | 'about'
   | 'practice_intro'
   | 'practice'
@@ -44,6 +45,7 @@ export interface ParticipantCasePayload {
   totalInBlock: number;
   isFirstInBlock: boolean;
   canGoBack: boolean;
+  savedOwnGuess?: 'yes' | 'no';
   savedDecision?: 'agree' | 'disagree';
   savedConfidence?: 1 | 2 | 3 | 4 | 5;
 }
@@ -117,12 +119,29 @@ export interface CaseTypeCountPct {
   pct: number | null;
 }
 
+export interface RelianceBreakdown {
+  totalWithGuess: number;
+  aiCorrectedMe: number;
+  aiCorrectedMePct: number | null;
+  aiMisledMe: number;
+  aiMisledMePct: number | null;
+  resistedWrongAi: number;
+  resistedWrongAiPct: number | null;
+  ignoredGoodAdvice: number;
+  ignoredGoodAdvicePct: number | null;
+  noConflict: number;
+  noConflictPct: number | null;
+}
+
 export interface VersionStats {
   version: Version;
   responsesCount: number;
   correctCount: number;
   accuracyPct: number;
   balancedAccuracyPct: number;
+  ownGuessBalancedAccuracyPct: number | null;
+  finalBalancedAccuracyPct: number;
+  relianceBreakdown: RelianceBreakdown;
   rightAlertAccuracyPct: number | null;
   wrongAlertAccuracyPct: number | null;
   agreeRatePct: number;
@@ -191,6 +210,7 @@ export interface AdminParticipantSummary {
   surveysCompleted: number;
   favouriteVersion: Version | null;
   favouriteReason: string;
+  signedIn?: boolean;
   quality: ParticipantQuality;
   startedAt: string;
   completedAt: string | null;
@@ -214,6 +234,9 @@ export interface AdminOverview {
     totalChangedCount: number;
     overallAccuracyPct: number;
     overallBalancedAccuracyPct: number;
+    overallOwnGuessBalancedAccuracyPct: number | null;
+    overallFinalBalancedAccuracyPct: number;
+    overallRelianceBreakdown: RelianceBreakdown;
     versionStats: VersionStats[];
     perCaseStats: PerCaseStat[];
     dropOffCounts: DropOffStat[];
