@@ -492,12 +492,19 @@ export function buildAnalytics(
         ? Math.round((rankValues.reduce((a, b) => a + b, 0) / rankValues.length) * 100) / 100
         : null;
 
+    const finalAcc = computeBalancedAccuracy(vResponses, caseMap, 'final');
+    const ownGuessBalancedAccuracyPct = computeOwnGuessBalancedAccuracy(vResponses, caseMap);
+    const relianceBreakdown = computeRelianceBreakdown(vResponses);
+
     return {
       version,
       responsesCount: vResponses.length,
       correctCount: acc.correctCount,
       accuracyPct: acc.accuracyPct,
       balancedAccuracyPct: acc.balancedAccuracyPct,
+      ownGuessBalancedAccuracyPct,
+      finalBalancedAccuracyPct: finalAcc.balancedAccuracyPct,
+      relianceBreakdown,
       rightAlertAccuracyPct: acc.rightAlertAccuracyPct,
       wrongAlertAccuracyPct: acc.wrongAlertAccuracyPct,
       agreeRatePct: vResponses.length > 0 ? Math.round((agreeCount / vResponses.length) * 1000) / 10 : 0,
@@ -574,6 +581,12 @@ export function buildAnalytics(
 
   const totalChangedCount = studyResponses.filter((r) => r.changed).length;
   const overallAcc = computeBalancedAccuracy(studyResponses, caseMap, mode);
+  const overallFinalAcc = computeBalancedAccuracy(studyResponses, caseMap, 'final');
+  const overallOwnGuessBalancedAccuracyPct = computeOwnGuessBalancedAccuracy(
+    studyResponses,
+    caseMap
+  );
+  const overallRelianceBreakdown = computeRelianceBreakdown(studyResponses);
 
   return {
     answerMode: mode,
@@ -585,6 +598,9 @@ export function buildAnalytics(
     totalChangedCount,
     overallAccuracyPct: overallAcc.accuracyPct,
     overallBalancedAccuracyPct: overallAcc.balancedAccuracyPct,
+    overallOwnGuessBalancedAccuracyPct,
+    overallFinalBalancedAccuracyPct: overallFinalAcc.balancedAccuracyPct,
+    overallRelianceBreakdown,
     versionStats,
     perCaseStats,
     dropOffCounts,
@@ -622,6 +638,11 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
     'riskDisplay',
     'decision',
     'confidence',
+    'ownGuess',
+    'ownGuessCorrect',
+    'ownGuessTimeMs',
+    'aiStepTimeMs',
+    'reliance',
     'first_agree',
     'first_confidence',
     'final_agree',
@@ -658,6 +679,11 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
       c?.riskDisplay ?? '',
       firstDec,
       firstConf,
+      r.ownGuess ?? '',
+      r.ownGuessCorrect ?? '',
+      r.ownGuessTimeMs ?? '',
+      r.aiStepTimeMs ?? '',
+      r.reliance ?? '',
       firstDec,
       firstConf,
       finalDec,
