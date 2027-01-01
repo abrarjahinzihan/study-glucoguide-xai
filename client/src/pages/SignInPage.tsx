@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, RefreshCw, ShieldCheck } from 'lucide-react';
+import { studyApi } from '../api';
 import { StudyHeader } from '../components/StudyHeader';
 
 declare global {
@@ -33,6 +34,7 @@ interface SignInPageProps {
   alreadyDone: boolean;
   error?: string | null;
   onRetry: () => void;
+  onBack?: () => void;
 }
 
 export function SignInPage({
@@ -41,10 +43,41 @@ export function SignInPage({
   alreadyDone,
   error,
   onRetry,
+  onBack,
 }: SignInPageProps) {
   const buttonRef = useRef<HTMLDivElement>(null);
+  const envClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ?? '';
+  const [clientId, setClientId] = useState<string>(envClientId);
+  const [configLoaded, setConfigLoaded] = useState<boolean>(Boolean(envClientId));
+  const [configError, setConfigError] = useState<boolean>(false);
   const [scriptReady, setScriptReady] = useState(false);
-  const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ?? '';
+
+  const loadRuntimeConfig = useCallback(async () => {
+    if (envClientId) {
+      setClientId(envClientId);
+      setConfigLoaded(true);
+      setConfigError(false);
+      return;
+    }
+    setConfigError(false);
+    try {
+      const cfg = await studyApi.getConfig();
+      if (cfg.googleClientId && cfg.googleSignInEnabled) {
+        setClientId(cfg.googleClientId);
+      } else {
+        setClientId('');
+      }
+    } catch {
+      setConfigError(true);
+    } finally {
+      setConfigLoaded(true);
+    }
+  }, [envClientId]);
+
+  useEffect(() => {
+    if (alreadyDone || envClientId) return;
+    void loadRuntimeConfig();
+  }, [alreadyDone, envClientId, loadRuntimeConfig]);
 
   const initButton = useCallback(() => {
     if (!clientId || !window.google?.accounts?.id || !buttonRef.current) return false;
@@ -120,10 +153,39 @@ export function SignInPage({
         </p>
 
         <div className="mt-7 flex flex-col items-center justify-center gap-4 rounded-xl border border-[#e0e8ea] bg-[#fafcfc] p-6">
-          {!clientId ? (
-            <p className="text-center text-[13.5px] text-amber-800">
-              Google Sign-In is not configured yet (missing <code>VITE_GOOGLE_CLIENT_ID</code>).
-            </p>
+          {!configLoaded ? (
+            <p className="text-[13px] text-[#6d7d81]">Loading sign-in settings…</p>
+          ) : configError ? (
+            <div className="flex flex-col items-center gap-3 text-center">
+              <p className="text-[13.5px] text-[#1c2b2d]">
+                Could not load sign-in settings. Please check your connection and try again.
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadRuntimeConfig()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#c5d0d3] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#1c2b2d] hover:border-[#0c7c73]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Retry
+              </button>
+            </div>
+          ) : !clientId ? (
+            <div className="flex flex-col items-center gap-2 text-center">
+              <p className="text-[14px] font-semibold text-[#1c2b2d]">
+                Google Sign-In is not set up on this server yet.
+              </p>
+              <p className="max-w-[430px] text-[13px] leading-relaxed text-[#55676b]">
+                The researcher needs to set <code>GOOGLE_CLIENT_ID</code> and{' '}
+                <code>PARTICIPANT_HASH_SECRET</code> in the server environment settings (and{' '}
+                <code>VITE_GOOGLE_CLIENT_ID</code> for the client), then redeploy.
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadRuntimeConfig()}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-[#c5d0d3] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#1c2b2d] hover:border-[#0c7c73]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Retry
+              </button>
+            </div>
           ) : (
             <>
               <div ref={buttonRef} className={loading ? 'pointer-events-none opacity-60' : ''} />
@@ -152,6 +214,18 @@ export function SignInPage({
             </div>
           )}
         </div>
+
+        {onBack && (
+          <div className="mt-6 flex justify-start border-t border-[#eef2f3] pt-4">
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-[#c5d0d3] bg-white px-4 py-2 text-[13.5px] font-semibold text-[#283a3d] transition-all hover:border-[#0c7c73] hover:text-[#0c7c73]"
+            >
+              <ChevronLeft className="h-4 w-4" /> Back
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
