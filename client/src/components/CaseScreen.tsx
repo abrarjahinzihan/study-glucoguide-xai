@@ -275,8 +275,8 @@ export function CaseScreen({
           </div>
 
           {/* Back & Save and next buttons */}
-          <div className="flex w-full items-center gap-2.5 lg:w-auto">
-            {caseData.canGoBack && onBack && (
+          <div className="flex w-full flex-wrap items-center gap-2.5 lg:w-auto">
+            {caseData.canGoBack && onBack ? (
               <button
                 type="button"
                 disabled={submitting}
@@ -286,6 +286,13 @@ export function CaseScreen({
                 <ChevronLeft className="h-4 w-4" />
                 Back
               </button>
+            ) : (
+              caseData.blockNumber > 1 &&
+              caseData.isFirstInBlock && (
+                <span className="text-[12px] text-[#6d7d81]">
+                  The previous part is finished and locked.
+                </span>
+              )
             )}
             <button
               type="button"
