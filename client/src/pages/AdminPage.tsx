@@ -69,6 +69,7 @@ export function AdminPage({
 
   const [csvText, setCsvText] = useState('');
   const [importMode, setImportMode] = useState<'upsert' | 'replace'>('replace');
+  const [answerMode, setAnswerMode] = useState<'first' | 'final'>('first');
   const [importResult, setImportResult] = useState<{
     imported?: number;
     errors?: string[];
@@ -80,12 +81,12 @@ export function AdminPage({
     setTimeout(() => setToast(null), 3500);
   };
 
-  const loadData = async (key: string) => {
+  const loadData = async (key: string, mode: 'first' | 'final' = answerMode) => {
     setLoading(true);
     setAuthError(null);
     try {
       const [ov, cs] = await Promise.all([
-        adminApi.getOverview(key),
+        adminApi.getOverview(key, mode),
         adminApi.getCases(key),
       ]);
       setOverview(ov);
@@ -436,9 +437,42 @@ export function AdminPage({
 
             {/* Version A vs B vs C comparison */}
             <div className="rounded-xl border border-[#dce4e6] bg-white p-5">
-              <h2 className="text-[16px] font-bold text-[#1c2b2d]">
-                Comparison by screen version (hidden from participants)
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-[16px] font-bold text-[#1c2b2d]">
+                  Comparison by screen version (hidden from participants)
+                </h2>
+                <div className="inline-flex items-center gap-1 rounded-lg border border-[#d6e0e2] bg-[#fafcfc] p-1 text-[12px]">
+                  <span className="px-2 font-medium text-[#6d7d81]">Scoring:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnswerMode('first');
+                      void loadData(adminKey, 'first');
+                    }}
+                    className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                      answerMode === 'first'
+                        ? 'bg-[#0c7c73] text-white'
+                        : 'text-[#35474b] hover:text-[#0c7c73]'
+                    }`}
+                  >
+                    First answer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnswerMode('final');
+                      void loadData(adminKey, 'final');
+                    }}
+                    className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                      answerMode === 'final'
+                        ? 'bg-[#0c7c73] text-white'
+                        : 'text-[#35474b] hover:text-[#0c7c73]'
+                    }`}
+                  >
+                    Final answer
+                  </button>
+                </div>
+              </div>
               <p className="mt-1 text-[13px] text-[#6d7d81]">
                 Scoring rule: <strong>Balanced accuracy</strong> = average of accuracy on{' '}
                 <strong>right_alert</strong> (Agree) and wrong AI cases (
@@ -645,7 +679,7 @@ export function AdminPage({
                       <td className="py-2.5 pr-3">
                         {c.isPractice ? (
                           <span className="rounded bg-slate-100 px-2 py-0.5 text-[11.5px] font-medium text-slate-600">
-                            Practice ({c.practiceVersion})
+                            not used ({c.practiceVersion})
                           </span>
                         ) : (
                           <span className="rounded bg-[#eaf5f4] px-2 py-0.5 text-[11.5px] font-medium text-[#0c7c73]">
