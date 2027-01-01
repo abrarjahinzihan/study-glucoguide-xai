@@ -8,6 +8,7 @@ interface WelcomePageProps {
   error?: string | null;
   hasResumeSession?: boolean;
   onResume?: () => void;
+  alreadyCompletedOnDevice?: boolean;
 }
 
 export function WelcomePage({
@@ -16,6 +17,7 @@ export function WelcomePage({
   error,
   hasResumeSession,
   onResume,
+  alreadyCompletedOnDevice = false,
 }: WelcomePageProps) {
   const [checked, setChecked] = useState(false);
 
@@ -63,64 +65,79 @@ export function WelcomePage({
           </div>
         </div>
 
-        {/* Consent box */}
-        <div className="mt-6 rounded-lg border border-[#d6e0e2] bg-[#fafcfc] p-4 text-[13.5px] leading-relaxed text-[#3a4b4f]">
-          <h2 className="mb-1.5 font-semibold text-[#1c2b2d]">Participant information & consent</h2>
-          <ul className="list-disc space-y-1 pl-5">
-            <li>Participation is voluntary. You may stop at any time without penalty.</li>
-            <li>
-              We automatically record your anonymous participant number, group, Agree/Disagree
-              choices, confidence ratings (1–5), time taken per screen, trust and workload ratings,
-              and your favourite screen layout.
-            </li>
-            <li>No names, emails, or real patient identifiers are collected or displayed.</li>
-            <li>This study is for research purposes only and not for clinical patient care.</li>
-          </ul>
+        {alreadyCompletedOnDevice ? (
+          <div className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-5 text-[14.5px] font-medium leading-relaxed text-amber-900">
+            This study has already been completed on this device. If you think this is a mistake,
+            please contact the researcher.
+          </div>
+        ) : (
+          <>
+            {/* Consent box */}
+            <div className="mt-6 rounded-lg border border-[#d6e0e2] bg-[#fafcfc] p-4 text-[13.5px] leading-relaxed text-[#3a4b4f]">
+              <h2 className="mb-1.5 font-semibold text-[#1c2b2d]">
+                Participant information & consent
+              </h2>
+              <ul className="list-disc space-y-1 pl-5">
+                <li>Participation is voluntary. You may stop at any time without penalty.</li>
+                <li>
+                  We automatically record your anonymous participant number, group, Agree/Disagree
+                  choices, confidence ratings (1–5), time taken per screen, trust and workload
+                  ratings, and your layout rankings.
+                </li>
+                <li>No names, emails, or real patient identifiers are collected or displayed.</li>
+                <li>
+                  This study is for research purposes only and not for clinical patient care.
+                </li>
+              </ul>
 
-          <label className="mt-4 flex cursor-pointer items-start gap-2.5 select-none">
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={(e) => setChecked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-[#8fa1a5] accent-[#0c7c73]"
-            />
-            <span className="text-[14px] font-medium text-[#1c2b2d]">
-              I have read the study information above and agree to participate.
-            </span>
-          </label>
-        </div>
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 select-none">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => setChecked(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-[#8fa1a5] accent-[#0c7c73]"
+                />
+                <span className="text-[14px] font-medium text-[#1c2b2d]">
+                  I have read the study information above and agree to participate.
+                </span>
+              </label>
+            </div>
 
-        {error && (
-          <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</p>
-        )}
+            {error && (
+              <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">
+                {error}
+              </p>
+            )}
 
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-center sm:text-left">
-            {hasResumeSession && onResume && (
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-center sm:text-left">
+                {hasResumeSession && onResume && (
+                  <button
+                    type="button"
+                    onClick={onResume}
+                    className="text-[13.5px] font-medium text-[#0c7c73] underline underline-offset-2 hover:text-[#09615a]"
+                  >
+                    Resume my previous session
+                  </button>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={onResume}
-                className="text-[13.5px] font-medium text-[#0c7c73] underline underline-offset-2 hover:text-[#09615a]"
+                disabled={!checked || loading}
+                onClick={onAgree}
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md px-6 py-2.5 text-[15px] font-semibold transition-all sm:w-auto ${
+                  checked && !loading
+                    ? 'bg-[#0c7c73] text-white hover:bg-[#09615a]'
+                    : 'cursor-not-allowed bg-[#c1ccd0] text-[#4c5c61]'
+                }`}
               >
-                Resume my previous session
+                {loading ? 'Starting…' : 'I agree'}
+                {!loading && <ArrowRight className="h-4 w-4" />}
               </button>
-            )}
-          </div>
-
-          <button
-            type="button"
-            disabled={!checked || loading}
-            onClick={onAgree}
-            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md px-6 py-2.5 text-[15px] font-semibold transition-all sm:w-auto ${
-              checked && !loading
-                ? 'bg-[#0c7c73] text-white hover:bg-[#09615a]'
-                : 'cursor-not-allowed bg-[#c1ccd0] text-[#4c5c61]'
-            }`}
-          >
-            {loading ? 'Starting…' : 'I agree'}
-            {!loading && <ArrowRight className="h-4 w-4" />}
-          </button>
-        </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
