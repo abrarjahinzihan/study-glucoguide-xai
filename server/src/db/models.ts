@@ -103,12 +103,6 @@ const ResponseSchema = new Schema<CaseResponse & Document>(
     id: { type: String, required: true, unique: true, index: true },
     participantId: { type: String, required: true, index: true },
     group: { type: Number, enum: [1, 2, 3], required: true },
-    participantType: {
-      type: String,
-      enum: ['Real', 'Pilot', 'Test'],
-      required: true,
-      default: 'Real',
-    },
     caseId: { type: String, required: true },
     isPractice: { type: Boolean, required: true, default: false },
     caseNumber: { type: Number, required: true },
@@ -135,12 +129,6 @@ const BlockSurveySchema = new Schema<BlockSurvey & Document>(
     id: { type: String, required: true, unique: true, index: true },
     participantId: { type: String, required: true, index: true },
     group: { type: Number, enum: [1, 2, 3], required: true },
-    participantType: {
-      type: String,
-      enum: ['Real', 'Pilot', 'Test'],
-      required: true,
-      default: 'Real',
-    },
     blockNumber: { type: Number, enum: [1, 2, 3], required: true },
     version: { type: String, enum: ['A', 'B', 'C'], required: true },
     trust: {
