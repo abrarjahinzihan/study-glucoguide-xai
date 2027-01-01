@@ -8,6 +8,8 @@ import {
   getVersionForBlock,
 } from '../config';
 import { store } from '../db/store';
+import { verifyGoogleSignInAndHash } from '../services/googleAuth';
+import { computeReliance, isOwnGuessCorrect } from '../services/scoring';
 import type {
   BlockSurvey,
   CaseItem,
@@ -69,6 +71,7 @@ function toParticipantCasePayload(
   options?: {
     blockNumber?: 1 | 2 | 3;
     caseInBlock?: number;
+    savedOwnGuess?: 'yes' | 'no';
     savedDecision?: 'agree' | 'disagree';
     savedConfidence?: 1 | 2 | 3 | 4 | 5;
   }
@@ -98,6 +101,7 @@ function toParticipantCasePayload(
     totalInBlock: CASES_PER_BLOCK,
     isFirstInBlock: caseInBlock === 1,
     canGoBack: !item.isPractice && (caseInBlock > 1 || blockNumber === 1),
+    savedOwnGuess: options?.savedOwnGuess,
     savedDecision: options?.savedDecision,
     savedConfidence: options?.savedConfidence,
     showWhyPanel,
@@ -183,6 +187,7 @@ async function buildSessionState(p: Participant) {
       currentCase = toParticipantCasePayload(item, version, p.caseNumber, TOTAL_STUDY_CASES, {
         blockNumber: block,
         caseInBlock,
+        savedOwnGuess: existing?.ownGuess,
         savedDecision: existing ? existing.finalDecision ?? existing.decision : undefined,
         savedConfidence: existing ? existing.finalConfidence ?? existing.confidence : undefined,
       });
@@ -229,6 +234,74 @@ async function requireParticipant(req: Request, res: Response): Promise<Particip
   }
   return participant;
 }
+
+/**
+ * POST /api/study/google-signin
+ * Verifies a Google ID token using google-auth-library, hashes payload.sub via HMAC-SHA256,
+ * and never reads/stores/logs email, name, picture, raw token, sub, or key.
+ */
+studyRouter.post('/google-signin', async (req: Request, res: Response) => {
+  const idToken = String(req.body?.idToken || req.body?.credential || '').trim();
+  if (!idToken) {
+    res.status(400).json({ error: 'Missing Google sign-in token.' });
+    return;
+  }
+
+  let participantKey: string;
+  try {
+    participantKey = await verifyGoogleSignInAndHash(idToken);
+  } catch {
+    res.status(401).json({ error: 'Sign-in failed. Please try again.' });
+    return;
+  }
+
+  try {
+    const existing = await store.getParticipantByKey(participantKey);
+    if (existing) {
+      if (existing.stage === 'done') {
+        res.json({ status: 'already_done' });
+        return;
+      }
+      const state = await buildSessionState(existing);
+      res.json({
+        status: 'resume',
+        sessionToken: existing.sessionToken,
+        ...state,
+      });
+      return;
+    }
+
+    const num = await store.getNextParticipantNumber();
+    const participantId = `P${String(num).padStart(2, '0')}`;
+    const group = (((num - 1) % 3) + 1) as GroupNumber;
+    const now = new Date().toISOString();
+    const sessionToken = crypto.randomBytes(24).toString('hex');
+    const studyCases = await store.getCases({ isPractice: false });
+    const caseOrder = buildShuffledCaseOrder(studyCases);
+
+    const participant: Participant = {
+      participantId,
+      participantNum: num,
+      sessionToken,
+      participantKey,
+      group,
+      participantType: 'Real',
+      consentedAt: now,
+      stage: 'about',
+      practiceIndex: 0,
+      caseNumber: 1,
+      caseOrder,
+      currentSurveyBlock: null,
+      startedAt: now,
+    };
+
+    await store.createParticipant(participant);
+    const state = await buildSessionState(participant);
+    res.status(201).json({ status: 'new', sessionToken, ...state });
+  } catch {
+    res.status(500).json({ error: 'Sign-in failed. Please try again.' });
+  }
+});
 
 /**
  * POST /api/study/start
