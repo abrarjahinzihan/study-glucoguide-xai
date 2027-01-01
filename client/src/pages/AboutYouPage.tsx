@@ -22,7 +22,7 @@ interface AboutYouPageProps {
 const ROLE_OPTIONS = [
   'Final-year MBBS student',
   'Medical student',
-  'Resident / Junior doctor',
+  'Doctor',
   'Physician / Endocrinologist',
   'Nurse / Diabetes educator',
   'Health researcher / Other clinician',
