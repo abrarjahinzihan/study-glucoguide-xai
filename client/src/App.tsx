@@ -15,6 +15,7 @@ import { AdminPage } from './pages/AdminPage';
 import { BlockSurveyPage } from './pages/BlockSurveyPage';
 import { FinalPage } from './pages/FinalPage';
 import { PracticeIntroPage } from './pages/PracticeIntroPage';
+import { SignInPage } from './pages/SignInPage';
 import { WelcomePage } from './pages/WelcomePage';
 import { applyTheme, getSavedTheme, type ThemeId } from './theme';
 import type { NasaTlxScores, SessionState, TrustScores } from './types';
@@ -39,6 +40,9 @@ function StudyApp({
   );
   const alreadyCompletedOnDevice = !isTestMode && completedOnDevice;
   const [hasSavedToken, setHasSavedToken] = useState(() => Boolean(getSavedSessionToken()));
+  const [showSignIn, setShowSignIn] = useState(false);
+  const [googleAlreadyDone, setGoogleAlreadyDone] = useState(false);
+  const [signInError, setSignInError] = useState<string | null>(null);
   const lastStepKeyRef = useRef<string>('');
 
   // Always start on the Welcome page; silently check if a previous session can be resumed
@@ -65,27 +69,72 @@ function StudyApp({
 
   const handleStartNew = async () => {
     if (alreadyCompletedOnDevice) return;
-    setLoading(true);
     setError(null);
-    try {
-      if (token && session?.participant.stage === 'consent') {
+    if (token && session?.participant.stage === 'consent') {
+      setLoading(true);
+      try {
         const state = await studyApi.reconsent(token);
         setSession(state);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not continue study session.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // ?test=1 skips Google Sign-In and marks participant type as Test
+    if (isTestMode) {
+      setLoading(true);
+      try {
+        const state = await studyApi.start(true);
+        if (state.sessionToken) {
+          saveSessionToken(state.sessionToken);
+          setToken(state.sessionToken);
+          setHasSavedToken(true);
+        }
+        setSession(state);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not start study session.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // Normal participants go to Google Sign-In page after Consent
+    setSignInError(null);
+    setGoogleAlreadyDone(false);
+    setShowSignIn(true);
+  };
+
+  const handleGoogleCredential = useCallback(async (credential: string) => {
+    setLoading(true);
+    setSignInError(null);
+    try {
+      const result = await studyApi.googleSignIn(credential);
+      if (result.status === 'already_done') {
+        setGoogleAlreadyDone(true);
         return;
       }
-      const state = await studyApi.start(isTestMode);
-      if (state.sessionToken) {
-        saveSessionToken(state.sessionToken);
-        setToken(state.sessionToken);
+      if (result.sessionToken) {
+        saveSessionToken(result.sessionToken);
+        setToken(result.sessionToken);
         setHasSavedToken(true);
       }
-      setSession(state);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start study session.');
+      setShowSignIn(false);
+      setSession({
+        participant: result.participant,
+        currentCase: result.currentCase,
+        sectionIntro: result.sectionIntro,
+        blockOptions: result.blockOptions,
+      });
+    } catch {
+      setSignInError('Sign-in failed. Please try again.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const handleResume = async () => {
     const saved = getSavedSessionToken();
@@ -218,6 +267,9 @@ function StudyApp({
     decision: 'agree' | 'disagree';
     confidence: 1 | 2 | 3 | 4 | 5;
     timeTakenMs: number;
+    ownGuess?: 'yes' | 'no';
+    ownGuessTimeMs?: number;
+    aiStepTimeMs?: number;
   }) => {
     setLoading(true);
     setError(null);
@@ -242,6 +294,9 @@ function StudyApp({
     trust: TrustScores;
     nasaTlx: NasaTlxScores;
     timeTakenMs: number;
+    ownGuess?: 'yes' | 'no';
+    ownGuessTimeMs?: number;
+    aiStepTimeMs?: number;
   }) => {
     setLoading(true);
     setError(null);
@@ -276,6 +331,18 @@ function StudyApp({
   };
 
   const renderStage = () => {
+    if (showSignIn && (!session || session.participant.stage === 'consent')) {
+      return (
+        <SignInPage
+          onCredential={(cred) => void handleGoogleCredential(cred)}
+          loading={loading}
+          alreadyDone={googleAlreadyDone}
+          error={signInError}
+          onRetry={() => setSignInError(null)}
+        />
+      );
+    }
+
     if (!session || session.participant.stage === 'consent') {
       return (
         <WelcomePage
@@ -382,7 +449,7 @@ function StudyApp({
       <main className="my-auto w-full">{renderStage()}</main>
 
       <footer className="mx-auto mt-6 flex w-full max-w-[980px] flex-wrap items-center justify-between gap-2 px-1 text-[12px] text-[#7a8b8f] sm:mt-8">
-        <span>study.glucoguide-xai · Anonymous research prototype</span>
+        <span>study.glucoguide-xai · Confidential research prototype</span>
         <Link to="/admin" className="hover:text-[#0c7c73] hover:underline">
           Researcher dashboard
         </Link>
