@@ -798,73 +798,108 @@ export function AdminPage({
               </p>
             ) : (
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[780px] border-collapse text-left text-[13.5px]">
+                <table className="w-full min-w-[920px] border-collapse text-left text-[13.5px]">
                   <thead>
                     <tr className="border-b border-[#e0e8ea] text-[12px] uppercase tracking-wide text-[#6d7d81]">
                       <th className="py-2.5 pr-3">ID</th>
+                      <th className="py-2.5 pr-3">Type</th>
                       <th className="py-2.5 pr-3">Group</th>
                       <th className="py-2.5 pr-3">Role</th>
                       <th className="py-2.5 pr-3">Progress</th>
                       <th className="py-2.5 pr-3">Surveys</th>
                       <th className="py-2.5 pr-3">Balanced acc.</th>
+                      <th className="py-2.5 pr-3">Flags</th>
                       <th className="py-2.5 pr-3">Favourite</th>
                       <th className="py-2.5 pr-3">Status</th>
                       <th className="py-2.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {overview.participants.map((p) => (
-                      <tr key={p.participantId} className="border-b border-[#eef2f3] last:border-b-0">
-                        <td className="py-3 pr-3 font-bold text-[#0c7c73]">{p.participantId}</td>
-                        <td className="py-3 pr-3">Group {p.group}</td>
-                        <td className="py-3 pr-3 text-[#47595d]">
-                          {p.about?.role || '—'}
-                          {p.about?.yearOfTraining && (
-                            <div className="text-[11.5px] text-[#6d7d81]">
-                              {p.about.yearOfTraining} · {p.about.glucoseReadFrequency}
+                    {overview.participants.map((p) => {
+                      const reasons = p.quality?.flagReasons ?? [];
+                      return (
+                        <tr key={p.participantId} className="border-b border-[#eef2f3] last:border-b-0">
+                          <td className="py-3 pr-3 font-bold text-[#0c7c73]">{p.participantId}</td>
+                          <td className="py-3 pr-3">
+                            <select
+                              aria-label={`Participant type for ${p.participantId}`}
+                              value={p.participantType ?? 'Real'}
+                              onChange={(e) =>
+                                void handleChangeParticipantType(
+                                  p.participantId,
+                                  e.target.value as ParticipantType
+                                )
+                              }
+                              className="rounded border border-[#cdd8db] bg-white px-2 py-1 text-[12px] font-semibold text-[#1c2b2d] focus:border-[#0c7c73] focus:outline-none"
+                            >
+                              <option value="Real">Real</option>
+                              <option value="Pilot">Pilot</option>
+                              <option value="Test">Test</option>
+                            </select>
+                          </td>
+                          <td className="py-3 pr-3">Group {p.group}</td>
+                          <td className="py-3 pr-3 text-[#47595d]">
+                            {p.about?.role || '—'}
+                            {p.about?.yearOfTraining && (
+                              <div className="text-[11.5px] text-[#6d7d81]">
+                                {p.about.yearOfTraining} · {p.about.glucoseReadFrequency}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 pr-3">{p.studyCasesAnswered} / 15</td>
+                          <td className="py-3 pr-3">{p.surveysCompleted} / 3</td>
+                          <td className="py-3 pr-3 font-medium">
+                            {p.balancedAccuracyPct !== null ? `${p.balancedAccuracyPct}%` : '—'}
+                          </td>
+                          <td className="py-3 pr-3">
+                            {reasons.length > 0 ? (
+                              <span
+                                title={reasons.join(' | ')}
+                                className="inline-flex cursor-help items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                              >
+                                <AlertTriangle className="h-3 w-3" />
+                                {reasons.length === 1 ? '1 flag' : `${reasons.length} flags`}
+                              </span>
+                            ) : (
+                              <span className="text-[12px] text-[#6d7d81]">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 pr-3">
+                            {p.favouriteVersion ? `Version ${p.favouriteVersion}` : '—'}
+                          </td>
+                          <td className="py-3 pr-3">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                                p.stage === 'done'
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {p.stage === 'done' ? 'Completed' : p.quality?.lastStageLabel ?? p.stage}
+                            </span>
+                          </td>
+                          <td className="py-3 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleInspectParticipant(p.participantId)}
+                                className="rounded border border-[#d6e0e2] px-2.5 py-1 text-[12px] font-medium text-[#2f4145] hover:border-[#0c7c73]"
+                              >
+                                Details
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteParticipant(p.participantId)}
+                                className="rounded border border-[#e5d5d5] p-1.5 text-rose-600 hover:bg-rose-50"
+                                title="Delete participant"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
                             </div>
-                          )}
-                        </td>
-                        <td className="py-3 pr-3">{p.studyCasesAnswered} / 15</td>
-                        <td className="py-3 pr-3">{p.surveysCompleted} / 3</td>
-                        <td className="py-3 pr-3 font-medium">
-                          {p.balancedAccuracyPct !== null ? `${p.balancedAccuracyPct}%` : '—'}
-                        </td>
-                        <td className="py-3 pr-3">
-                          {p.favouriteVersion ? `Version ${p.favouriteVersion}` : '—'}
-                        </td>
-                        <td className="py-3 pr-3">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
-                              p.stage === 'done'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {p.stage === 'done' ? 'Completed' : p.stage}
-                          </span>
-                        </td>
-                        <td className="py-3 text-right">
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void handleInspectParticipant(p.participantId)}
-                              className="rounded border border-[#d6e0e2] px-2.5 py-1 text-[12px] font-medium text-[#2f4145] hover:border-[#0c7c73]"
-                            >
-                              Details
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteParticipant(p.participantId)}
-                              className="rounded border border-[#e5d5d5] p-1.5 text-rose-600 hover:bg-rose-50"
-                              title="Delete participant"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
