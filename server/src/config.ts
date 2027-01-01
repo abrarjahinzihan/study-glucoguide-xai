@@ -8,6 +8,8 @@ export const config = {
   port: Number(process.env.PORT || 4000),
   mongodbUri: process.env.MONGODB_URI || '',
   adminKey: (process.env.ADMIN_KEY || '').trim(),
+  googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+  participantHashSecret: (process.env.PARTICIPANT_HASH_SECRET || '').trim(),
   corsOrigin: process.env.CORS_ORIGIN || '',
   localDbPath: path.resolve(__dirname, '../data/local-db.json'),
 };
