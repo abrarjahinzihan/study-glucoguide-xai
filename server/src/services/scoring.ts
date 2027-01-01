@@ -76,9 +76,22 @@ export interface VersionStats {
   surveyCount: number;
 }
 
+export type AnswerScoreMode = 'first' | 'final';
+
+function pickDecision(r: CaseResponse, mode: AnswerScoreMode): 'agree' | 'disagree' {
+  if (mode === 'final') return r.finalDecision ?? r.decision;
+  return r.firstDecision ?? r.decision;
+}
+
+function pickConfidence(r: CaseResponse, mode: AnswerScoreMode): number {
+  if (mode === 'final') return r.finalConfidence ?? r.confidence;
+  return r.firstConfidence ?? r.confidence;
+}
+
 export function computeBalancedAccuracy(
   responses: CaseResponse[],
-  caseMap: Map<string, CaseItem>
+  caseMap: Map<string, CaseItem>,
+  mode: AnswerScoreMode = 'first'
 ): {
   correctCount: number;
   accuracyPct: number;
@@ -94,7 +107,7 @@ export function computeBalancedAccuracy(
   for (const r of responses) {
     const c = caseMap.get(r.caseId);
     if (!c) continue;
-    const correct = isDecisionCorrect(c.outcome, r.decision);
+    const correct = isDecisionCorrect(c.outcome, pickDecision(r, mode));
     if (c.outcome === 'right_alert') {
       rightTotal += 1;
       if (correct) rightCorrect += 1;
@@ -135,7 +148,8 @@ export function buildAnalytics(
   participants: Participant[],
   cases: CaseItem[],
   responses: CaseResponse[],
-  surveys: BlockSurvey[]
+  surveys: BlockSurvey[],
+  mode: AnswerScoreMode = 'first'
 ) {
   const caseMap = new Map(cases.map((c) => [c.caseId, c]));
   const studyResponses = responses.filter((r) => !r.isPractice);
@@ -151,7 +165,7 @@ export function buildAnalytics(
     const vSurveys = surveys.filter((s) => s.version === version);
     const favCount = participants.filter((p) => p.favouriteVersion === version).length;
 
-    const acc = computeBalancedAccuracy(vResponses, caseMap);
+    const acc = computeBalancedAccuracy(vResponses, caseMap, mode);
 
     let agreeCount = 0;
     let confSum = 0;
@@ -161,12 +175,14 @@ export function buildAnalytics(
 
     for (const r of vResponses) {
       const c = caseMap.get(r.caseId);
-      if (r.decision === 'agree') agreeCount += 1;
-      confSum += r.confidence;
+      const dec = pickDecision(r, mode);
+      const conf = pickConfidence(r, mode);
+      if (dec === 'agree') agreeCount += 1;
+      confSum += conf;
       timeSum += r.timeTakenMs;
       if (c && isNearMiss(c.maxFutureGlucose)) {
         nearMissCount += 1;
-        if (r.decision === 'agree') nearMissAgree += 1;
+        if (dec === 'agree') nearMissAgree += 1;
       }
     }
 
@@ -217,9 +233,10 @@ export function buildAnalytics(
     };
   });
 
-  const overallAcc = computeBalancedAccuracy(studyResponses, caseMap);
+  const overallAcc = computeBalancedAccuracy(studyResponses, caseMap, mode);
 
   return {
+    answerMode: mode,
     totalParticipants: participants.length,
     completedParticipants: participants.filter((p) => p.stage === 'done').length,
     inProgressParticipants: participants.filter((p) => p.stage !== 'done').length,
@@ -262,6 +279,12 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
     'riskDisplay',
     'decision',
     'confidence',
+    'first_agree',
+    'first_confidence',
+    'final_agree',
+    'final_confidence',
+    'changed',
+    'change_count',
     'timeTakenMs',
     'outcome',
     'maxFutureGlucose',
@@ -274,7 +297,11 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
     const c = caseMap.get(r.caseId);
     const maxFuture = c?.maxFutureGlucose ?? '';
     const nearMiss = c ? isNearMiss(c.maxFutureGlucose) : '';
-    const correct = c ? isDecisionCorrect(c.outcome, r.decision) : '';
+    const firstDec = r.firstDecision ?? r.decision;
+    const firstConf = r.firstConfidence ?? r.confidence;
+    const finalDec = r.finalDecision ?? r.decision;
+    const finalConf = r.finalConfidence ?? r.confidence;
+    const correct = c ? isDecisionCorrect(c.outcome, firstDec) : '';
     return [
       r.participantId,
       r.group,
@@ -286,8 +313,14 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
       c?.patientLabel ?? '',
       c?.alertTime ?? '',
       c?.riskDisplay ?? '',
-      r.decision,
-      r.confidence,
+      firstDec,
+      firstConf,
+      firstDec,
+      firstConf,
+      finalDec,
+      finalConf,
+      r.changed ?? false,
+      r.changeCount ?? 0,
       r.timeTakenMs,
       c?.outcome ?? '',
       maxFuture,
