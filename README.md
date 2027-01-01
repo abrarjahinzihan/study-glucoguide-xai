@@ -47,7 +47,10 @@ Full-stack **MERN + TypeScript** clinical AI user study website prepared from th
    PORT=4000
    MONGODB_URI=mongodb://127.0.0.1:27017/glucoguide_xai_study
    ADMIN_KEY=your-secret-admin-key
+   GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+   PARTICIPANT_HASH_SECRET=replace-with-long-random-secret-string
    ```
+   And set `VITE_GOOGLE_CLIENT_ID` (same value as `GOOGLE_CLIENT_ID`) in `client/.env` or Render environment variables.
 3. Run development servers (Express API on `:4000`, Vite frontend on `:5173`):
    ```bash
    npm run dev
