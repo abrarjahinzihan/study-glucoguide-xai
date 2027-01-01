@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   BarChart3,
   Database,
@@ -29,6 +30,8 @@ import type {
   AdminCaseItem,
   AdminOverview,
   AdminParticipantDetail,
+  ParticipantFilter,
+  ParticipantType,
 } from '../types';
 
 type Tab = 'overview' | 'participants' | 'cases' | 'import';
@@ -72,6 +75,7 @@ export function AdminPage({
   const [csvText, setCsvText] = useState('');
   const [importMode, setImportMode] = useState<'upsert' | 'replace'>('replace');
   const [answerMode, setAnswerMode] = useState<'first' | 'final'>('first');
+  const [participantFilter, setParticipantFilter] = useState<ParticipantFilter>('real');
   const [importResult, setImportResult] = useState<{
     imported?: number;
     errors?: string[];
@@ -83,12 +87,16 @@ export function AdminPage({
     setTimeout(() => setToast(null), 3500);
   };
 
-  const loadData = async (key: string, mode: 'first' | 'final' = answerMode) => {
+  const loadData = async (
+    key: string,
+    mode: 'first' | 'final' = answerMode,
+    filter: ParticipantFilter = participantFilter
+  ) => {
     setLoading(true);
     setAuthError(null);
     try {
       const [ov, cs] = await Promise.all([
-        adminApi.getOverview(key, mode),
+        adminApi.getOverview(key, mode, filter),
         adminApi.getCases(key),
       ]);
       setOverview(ov);
@@ -137,6 +145,19 @@ export function AdminPage({
       setSelectedParticipant(detail);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not load participant');
+    }
+  };
+
+  const handleChangeParticipantType = async (
+    participantId: string,
+    nextType: ParticipantType
+  ) => {
+    try {
+      await adminApi.updateParticipantType(adminKey, participantId, nextType);
+      showToast(`Updated ${participantId} to ${nextType}`);
+      await loadData(adminKey);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update participant type');
     }
   };
 
