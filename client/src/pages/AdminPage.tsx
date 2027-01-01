@@ -430,6 +430,45 @@ export function AdminPage({
         {/* ===================== TAB: OVERVIEW ===================== */}
         {tab === 'overview' && (
           <div className="space-y-5">
+            {/* Participant Type Filter */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce4e6] bg-white px-4 py-3">
+              <div className="text-[13px] font-semibold text-[#1c2b2d]">
+                Showing results for:{' '}
+                <span className="text-[#0c7c73]">
+                  {participantFilter === 'real'
+                    ? 'Real participants only'
+                    : participantFilter === 'real_pilot'
+                      ? 'Real + Pilot participants'
+                      : 'All participants (Real + Pilot + Test)'}
+                </span>
+              </div>
+              <div className="inline-flex items-center gap-1 rounded-lg border border-[#d6e0e2] bg-[#fafcfc] p-1 text-[12px]">
+                {(
+                  [
+                    { id: 'real', label: 'Real only' },
+                    { id: 'real_pilot', label: 'Real + Pilot' },
+                    { id: 'all', label: 'All' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setParticipantFilter(opt.id);
+                      void loadData(adminKey, answerMode, opt.id);
+                    }}
+                    className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                      participantFilter === opt.id
+                        ? 'bg-[#0c7c73] text-white'
+                        : 'text-[#35474b] hover:text-[#0c7c73]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
               <div className="rounded-xl border border-[#dce4e6] bg-white p-4">
                 <div className="text-[12.5px] font-medium text-[#6d7d81]">Participants</div>
@@ -475,36 +514,47 @@ export function AdminPage({
                 <h2 className="text-[16px] font-bold text-[#1c2b2d]">
                   Comparison by screen version (hidden from participants)
                 </h2>
-                <div className="inline-flex items-center gap-1 rounded-lg border border-[#d6e0e2] bg-[#fafcfc] p-1 text-[12px]">
-                  <span className="px-2 font-medium text-[#6d7d81]">Scoring:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAnswerMode('first');
-                      void loadData(adminKey, 'first');
-                    }}
-                    className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
-                      answerMode === 'first'
-                        ? 'bg-[#0c7c73] text-white'
-                        : 'text-[#35474b] hover:text-[#0c7c73]'
-                    }`}
-                  >
-                    First answer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAnswerMode('final');
-                      void loadData(adminKey, 'final');
-                    }}
-                    className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
-                      answerMode === 'final'
-                        ? 'bg-[#0c7c73] text-white'
-                        : 'text-[#35474b] hover:text-[#0c7c73]'
-                    }`}
-                  >
-                    Final answer
-                  </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="text-[12px] text-[#55676b]">
+                    <span className="font-semibold text-[#1c2b2d]">
+                      {overview.analytics.totalChangedCount} of{' '}
+                      {overview.analytics.totalStudyResponses} answers changed
+                    </span>{' '}
+                    ({overview.analytics.versionStats
+                      .map((vs) => `Version ${vs.version}: ${vs.changedCount} of ${vs.responsesCount} changed`)
+                      .join(' · ')})
+                  </div>
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-[#d6e0e2] bg-[#fafcfc] p-1 text-[12px]">
+                    <span className="px-2 font-medium text-[#6d7d81]">Scoring:</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnswerMode('first');
+                        void loadData(adminKey, 'first', participantFilter);
+                      }}
+                      className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                        answerMode === 'first'
+                          ? 'bg-[#0c7c73] text-white'
+                          : 'text-[#35474b] hover:text-[#0c7c73]'
+                      }`}
+                    >
+                      First answer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnswerMode('final');
+                        void loadData(adminKey, 'final', participantFilter);
+                      }}
+                      className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                        answerMode === 'final'
+                          ? 'bg-[#0c7c73] text-white'
+                          : 'text-[#35474b] hover:text-[#0c7c73]'
+                      }`}
+                    >
+                      Final answer
+                    </button>
+                  </div>
                 </div>
               </div>
               <p className="mt-1 text-[13px] text-[#6d7d81]">
@@ -515,14 +565,14 @@ export function AdminPage({
               </p>
 
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[820px] border-collapse text-left text-[13.5px]">
+                <table className="w-full min-w-[940px] border-collapse text-left text-[13.5px]">
                   <thead>
                     <tr className="border-b border-[#e0e8ea] text-[12px] uppercase tracking-wide text-[#6d7d81]">
                       <th className="py-2.5 pr-4">Version</th>
                       <th className="py-2.5 pr-4">Responses</th>
                       <th className="py-2.5 pr-4">Balanced accuracy</th>
                       <th className="py-2.5 pr-4">Agree rate</th>
-                      <th className="py-2.5 pr-4">Avg sure (1–5)</th>
+                      <th className="py-2.5 pr-4">Confidence check</th>
                       <th className="py-2.5 pr-4">Avg time (s)</th>
                       <th className="py-2.5 pr-4">Trust (1–5)</th>
                       <th className="py-2.5 pr-4">NASA-TLX (0–100)</th>
@@ -558,8 +608,20 @@ export function AdminPage({
                         <td className="py-3 pr-4">
                           {vs.responsesCount > 0 ? `${vs.agreeRatePct}%` : '—'}
                         </td>
-                        <td className="py-3 pr-4">
-                          {vs.responsesCount > 0 ? vs.avgConfidence : '—'}
+                        <td className="py-3 pr-4 text-[12.5px]">
+                          {vs.responsesCount > 0 ? (
+                            <>
+                              <div>
+                                Correct: <strong>{vs.avgConfidenceCorrect ?? '—'}</strong> · Wrong:{' '}
+                                <strong>{vs.avgConfidenceWrong ?? '—'}</strong>
+                              </div>
+                              <div className="text-[11px] text-[#6d7d81]">
+                                Overall: {vs.avgConfidence}/5
+                              </div>
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td className="py-3 pr-4">
                           {vs.responsesCount > 0 ? `${vs.avgTimeSec}s` : '—'}
@@ -574,6 +636,142 @@ export function AdminPage({
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+
+            {/* Results by Case Type */}
+            <div className="rounded-xl border border-[#dce4e6] bg-white p-5">
+              <h2 className="text-[16px] font-bold text-[#1c2b2d]">Results by case type</h2>
+              <p className="mt-1 text-[13px] text-[#6d7d81]">
+                Accuracy on right alerts (agreed = correct), false alarms (disagreed = correct), and
+                missed spikes (disagreed = correct).
+              </p>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-[620px] border-collapse text-left text-[13.5px]">
+                  <thead>
+                    <tr className="border-b border-[#e0e8ea] text-[12px] uppercase tracking-wide text-[#6d7d81]">
+                      <th className="py-2 pr-4">Version</th>
+                      <th className="py-2 pr-4">Right alerts</th>
+                      <th className="py-2 pr-4">False alarms</th>
+                      <th className="py-2">Missed spikes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overview.analytics.versionStats.map((vs) => {
+                      const fmt = (cell: { correct: number; total: number; pct: number | null }) =>
+                        cell.total > 0 ? `${cell.pct}% (${cell.correct}/${cell.total})` : '—';
+                      return (
+                        <tr key={vs.version} className="border-b border-[#eef2f3] last:border-b-0">
+                          <td className="py-2.5 pr-4 font-bold text-[#0c7c73]">
+                            Version {vs.version}
+                          </td>
+                          <td className="py-2.5 pr-4">{fmt(vs.caseTypeBreakdown.rightAlert)}</td>
+                          <td className="py-2.5 pr-4">{fmt(vs.caseTypeBreakdown.falseAlarm)}</td>
+                          <td className="py-2.5">{fmt(vs.caseTypeBreakdown.missedSpike)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Per-Case Table */}
+            <div className="rounded-xl border border-[#dce4e6] bg-white p-5">
+              <h2 className="text-[16px] font-bold text-[#1c2b2d]">
+                Per-case breakdown (S-01 to S-15)
+              </h2>
+              <p className="mt-1 text-[13px] text-[#6d7d81]">
+                Cases with correct % below 30% are highlighted as potentially confusing.
+              </p>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-[840px] border-collapse text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#e0e8ea] text-[11.5px] uppercase tracking-wide text-[#6d7d81]">
+                      <th className="py-2 pr-3">Case</th>
+                      <th className="py-2 pr-3">Patient & time</th>
+                      <th className="py-2 pr-3">Outcome</th>
+                      <th className="py-2 pr-3">Near miss</th>
+                      <th className="py-2 pr-3">Answers</th>
+                      <th className="py-2 pr-3">Agree %</th>
+                      <th className="py-2 pr-3">Correct %</th>
+                      <th className="py-2 pr-3">Ver A %</th>
+                      <th className="py-2 pr-3">Ver B %</th>
+                      <th className="py-2">Ver C %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overview.analytics.perCaseStats.map((pc) => {
+                      const lowAcc = pc.correctPct !== null && pc.correctPct < 30;
+                      return (
+                        <tr
+                          key={pc.caseId}
+                          className={`border-b border-[#eef2f3] last:border-b-0 ${
+                            lowAcc ? 'bg-rose-50/70' : ''
+                          }`}
+                        >
+                          <td className="py-2.5 pr-3 font-bold text-[#1c2b2d]">{pc.caseId}</td>
+                          <td className="py-2.5 pr-3">
+                            {pc.patientLabel} · {pc.alertTime}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${outcomeBadgeClass(
+                                pc.outcome
+                              )}`}
+                            >
+                              {formatOutcome(pc.outcome)}
+                            </span>
+                          </td>
+                          <td className="py-2.5 pr-3">{pc.isNearMiss ? 'Yes' : 'No'}</td>
+                          <td className="py-2.5 pr-3">{pc.answersCount}</td>
+                          <td className="py-2.5 pr-3">
+                            {pc.agreePct !== null ? `${pc.agreePct}%` : '–'}
+                          </td>
+                          <td
+                            className={`py-2.5 pr-3 font-semibold ${
+                              lowAcc ? 'text-rose-700' : 'text-[#0c7c73]'
+                            }`}
+                          >
+                            {pc.correctPct !== null ? `${pc.correctPct}%` : '–'}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            {pc.versionAPct !== null ? `${pc.versionAPct}%` : '–'}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            {pc.versionBPct !== null ? `${pc.versionBPct}%` : '–'}
+                          </td>
+                          <td className="py-2.5">
+                            {pc.versionCPct !== null ? `${pc.versionCPct}%` : '–'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Drop-off Section */}
+            <div className="rounded-xl border border-[#dce4e6] bg-white p-5">
+              <h2 className="text-[16px] font-bold text-[#1c2b2d]">
+                Drop-off (in-progress participants by last stage)
+              </h2>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-6">
+                {overview.analytics.dropOffCounts.map((d) => (
+                  <div
+                    key={d.stageLabel}
+                    className="rounded-lg border border-[#e0e8ea] bg-[#fafcfc] p-3 text-center"
+                  >
+                    <div className="text-[12px] font-medium text-[#55676b]">{d.stageLabel}</div>
+                    <div className="mt-1 text-[16px] font-bold text-[#1c2b2d]">
+                      {d.count}{' '}
+                      <span className="text-[12px] font-normal text-[#6d7d81]">
+                        {d.count === 1 ? 'participant' : 'participants'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
