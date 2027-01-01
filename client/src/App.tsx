@@ -12,7 +12,6 @@ import { AdminPage } from './pages/AdminPage';
 import { BlockSurveyPage } from './pages/BlockSurveyPage';
 import { FinalPage } from './pages/FinalPage';
 import { PracticeIntroPage } from './pages/PracticeIntroPage';
-import { SectionIntroPage } from './pages/SectionIntroPage';
 import { WelcomePage } from './pages/WelcomePage';
 import { applyTheme, getSavedTheme, type ThemeId } from './theme';
 import type { NasaTlxScores, SessionState, TrustScores } from './types';
@@ -123,14 +122,14 @@ function StudyApp() {
     }
   };
 
-  const handleBeginSection = async () => {
+  const handleBack = async () => {
     setLoading(true);
     setError(null);
     try {
-      const state = await studyApi.beginSection(token);
+      const state = await studyApi.goBack(token);
       setSession(state);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start section.');
+      setError(err instanceof Error ? err.message : 'Could not go back.');
     } finally {
       setLoading(false);
     }
@@ -179,7 +178,7 @@ function StudyApp() {
   };
 
   const handleFinish = async (payload: {
-    ranksByBlock: Record<1 | 2 | 3, 1 | 2 | 3>;
+    ranksByVersion: Record<'A' | 'B' | 'C', 1 | 2 | 3>;
     favouriteReason?: string;
   }) => {
     setLoading(true);
@@ -215,15 +214,17 @@ function StudyApp() {
       );
     }
 
-    const { participant, currentCase, sectionIntro, blockOptions } = session;
+    const { participant, currentCase } = session;
 
     switch (participant.stage) {
       case 'about':
         return (
           <AboutYouPage
             participantId={participant.participantId}
+            initialAbout={participant.about}
             submitting={loading}
             onSubmit={(p) => void handleAboutSubmit(p)}
+            onBack={handleResetForNewParticipant}
             error={error}
           />
         );
@@ -233,20 +234,9 @@ function StudyApp() {
             participantId={participant.participantId}
             loading={loading}
             onStart={() => void handleBeginPractice()}
+            onBack={() => void handleBack()}
           />
         );
-      case 'section_intro':
-        if (!sectionIntro) return null;
-        return (
-          <SectionIntroPage
-            participantId={participant.participantId}
-            sectionIntro={sectionIntro}
-            loading={loading}
-            onStart={() => void handleBeginSection()}
-            error={error}
-          />
-        );
-      case 'practice':
       case 'cases':
         if (!currentCase) {
           return (
@@ -261,6 +251,7 @@ function StudyApp() {
             participantId={participant.participantId}
             submitting={loading}
             onSubmit={(p) => void handleCaseAnswer(p)}
+            onBack={() => void handleBack()}
             error={error}
           />
         );
@@ -279,7 +270,6 @@ function StudyApp() {
           <FinalPage
             participantId={participant.participantId}
             isDone={false}
-            blockOptions={blockOptions}
             submitting={loading}
             onFinish={(p) => void handleFinish(p)}
             error={error}
