@@ -97,7 +97,7 @@ function toParticipantCasePayload(
     caseInBlock,
     totalInBlock: CASES_PER_BLOCK,
     isFirstInBlock: caseInBlock === 1,
-    canGoBack: !item.isPractice && caseInBlock > 1,
+    canGoBack: !item.isPractice && (caseInBlock > 1 || blockNumber === 1),
     savedDecision: options?.savedDecision,
     savedConfidence: options?.savedConfidence,
     showWhyPanel,
@@ -340,7 +340,9 @@ studyRouter.post('/begin-practice', async (req: Request, res: Response) => {
  * POST /api/study/back
  * Goes back one step within the allowed scope:
  * - practice_intro (Screen Guide) -> about
+ * - cases (caseNumber === 1) -> practice_intro (Screen Guide)
  * - cases (caseInBlock > 1) -> previous case in the CURRENT part of 5 only
+ * - survey -> Case 5 of the current part (before survey is submitted)
  */
 studyRouter.post('/back', async (req: Request, res: Response) => {
   const p = await requireParticipant(req, res);
@@ -354,13 +356,30 @@ studyRouter.post('/back', async (req: Request, res: Response) => {
   }
 
   if (p.stage === 'cases') {
+    if (p.caseNumber === 1) {
+      const updated = await store.updateParticipant(p.participantId, { stage: 'practice_intro' });
+      const state = await buildSessionState(updated!);
+      res.json(state);
+      return;
+    }
     const caseInBlock = ((p.caseNumber - 1) % CASES_PER_BLOCK) + 1;
     if (caseInBlock <= 1) {
-      res.status(400).json({ error: 'Cannot go back before the first case of this part.' });
+      res.status(400).json({ error: 'The previous part is finished and locked.' });
       return;
     }
     const updated = await store.updateParticipant(p.participantId, {
       caseNumber: p.caseNumber - 1,
+    });
+    const state = await buildSessionState(updated!);
+    res.json(state);
+    return;
+  }
+
+  if (p.stage === 'survey' && p.currentSurveyBlock) {
+    const updated = await store.updateParticipant(p.participantId, {
+      stage: 'cases',
+      caseNumber: p.currentSurveyBlock * CASES_PER_BLOCK,
+      currentSurveyBlock: null,
     });
     const state = await buildSessionState(updated!);
     res.json(state);
