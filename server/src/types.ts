@@ -71,6 +71,14 @@ export interface ParticipantCasePayload {
   /** Present only for Version C */
   cannotConclude?: string;
   /** Layout control flags (so client renders exact layout without displaying A/B/C label) */
+  layoutKind: LayoutKind;
+  blockNumber: 1 | 2 | 3;
+  caseInBlock: number; // 1..5
+  totalInBlock: number; // 5
+  isFirstInBlock: boolean;
+  canGoBack: boolean;
+  savedDecision?: 'agree' | 'disagree';
+  savedConfidence?: 1 | 2 | 3 | 4 | 5;
   showWhyPanel: boolean;
   showEvidencePanels: boolean;
   /** True when the AI issued no high-risk alert (low risk under 10%), so the prompt asks if they agree glucose will stay below 180 */
@@ -131,6 +139,12 @@ export interface CaseResponse {
   version: Version;
   decision: 'agree' | 'disagree';
   confidence: 1 | 2 | 3 | 4 | 5;
+  firstDecision: 'agree' | 'disagree';
+  firstConfidence: 1 | 2 | 3 | 4 | 5;
+  finalDecision: 'agree' | 'disagree';
+  finalConfidence: 1 | 2 | 3 | 4 | 5;
+  changed: boolean;
+  changeCount: number;
   timeTakenMs: number;
   answeredAt: string;
 }
