@@ -165,6 +165,34 @@ export const store = {
     return db.participants.find((p) => p.sessionToken === token) ?? null;
   },
 
+  async getParticipantByKey(participantKey: string): Promise<Participant | null> {
+    if (getStorageMode() === 'mongodb') {
+      const doc = await ParticipantModel.findOne({ participantKey }).lean();
+      return doc ? stripMongoFields<Participant>(doc) : null;
+    }
+    const db = readLocal();
+    return db.participants.find((p) => p.participantKey === participantKey) ?? null;
+  },
+
+  async resetParticipantSignIn(participantId: string): Promise<Participant | null> {
+    if (getStorageMode() === 'mongodb') {
+      const doc = await ParticipantModel.findOneAndUpdate(
+        { participantId },
+        { $unset: { participantKey: 1 } },
+        { new: true }
+      ).lean();
+      return doc ? stripMongoFields<Participant>(doc) : null;
+    }
+    const db = readLocal();
+    const idx = db.participants.findIndex((p) => p.participantId === participantId);
+    if (idx < 0) return null;
+    const copy = { ...db.participants[idx] };
+    delete copy.participantKey;
+    db.participants[idx] = copy;
+    writeLocal(db);
+    return copy;
+  },
+
   async getParticipantById(participantId: string): Promise<Participant | null> {
     if (getStorageMode() === 'mongodb') {
       const doc = await ParticipantModel.findOne({ participantId }).lean();
