@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { StudyHeader } from '../components/StudyHeader';
 import type { NasaTlxScores, TrustScores } from '../types';
 
@@ -12,6 +12,7 @@ interface BlockSurveyPageProps {
     nasaTlx: NasaTlxScores;
     timeTakenMs: number;
   }) => void;
+  onBack?: () => void;
   error?: string | null;
 }
 
@@ -97,6 +98,7 @@ export function BlockSurveyPage({
   blockNumber,
   submitting,
   onSubmit,
+  onBack,
   error,
 }: BlockSurveyPageProps) {
   const [trust, setTrust] = useState<Partial<TrustScores>>({});
@@ -271,22 +273,35 @@ export function BlockSurveyPage({
                 : 'Please answer all questions to continue.'}
             </p>
           </div>
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md px-6 py-2.5 text-[14.5px] font-semibold transition-all sm:w-auto ${
-              canSubmit
-                ? 'bg-[#0c7c73] text-white hover:bg-[#09615a]'
-                : 'cursor-not-allowed bg-[#c1ccd0] text-[#4c5c61]'
-            }`}
-          >
-            {submitting
-              ? 'Saving…'
-              : blockNumber === 3
-                ? 'Continue to final question'
-                : `Continue to part ${blockNumber + 1}`}
-            {!submitting && <ChevronRight className="h-4 w-4" />}
-          </button>
+          <div className="flex w-full flex-col-reverse gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+            {onBack && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onBack}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1 rounded-md border border-[#c5d0d3] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#283a3d] transition-all hover:border-[#0c7c73] hover:text-[#0c7c73] disabled:opacity-50 sm:w-auto"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Back
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md px-6 py-2.5 text-[14.5px] font-semibold transition-all sm:w-auto ${
+                canSubmit
+                  ? 'bg-[#0c7c73] text-white hover:bg-[#09615a]'
+                  : 'cursor-not-allowed bg-[#c1ccd0] text-[#4c5c61]'
+              }`}
+            >
+              {submitting
+                ? 'Saving…'
+                : blockNumber === 3
+                  ? 'Continue to final question'
+                  : `Continue to part ${blockNumber + 1}`}
+              {!submitting && <ChevronRight className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </form>
     </div>
