@@ -53,6 +53,7 @@ const ParticipantSchema = new Schema<Participant & Document>(
     participantId: { type: String, required: true, unique: true, index: true },
     participantNum: { type: Number, required: true, unique: true },
     sessionToken: { type: String, required: true, unique: true, index: true },
+    participantKey: { type: String, required: false, unique: true, sparse: true, index: true },
     group: { type: Number, enum: [1, 2, 3], required: true },
     participantType: {
       type: String,
@@ -70,6 +71,7 @@ const ParticipantSchema = new Schema<Participant & Document>(
       type: String,
       enum: [
         'consent',
+        'signin',
         'about',
         'practice_intro',
         'practice',
@@ -108,6 +110,21 @@ const ResponseSchema = new Schema<CaseResponse & Document>(
     caseNumber: { type: Number, required: true },
     blockNumber: { type: Number, enum: [1, 2, 3, null], default: null },
     version: { type: String, enum: ['A', 'B', 'C'], required: true },
+    ownGuess: { type: String, enum: ['yes', 'no'], required: false },
+    ownGuessCorrect: { type: Boolean, required: false },
+    ownGuessTimeMs: { type: Number, required: false },
+    aiStepTimeMs: { type: Number, required: false },
+    reliance: {
+      type: String,
+      enum: [
+        'AI corrected me',
+        'AI misled me',
+        'ignored good advice',
+        'resisted wrong AI',
+        'no conflict',
+      ],
+      required: false,
+    },
     decision: { type: String, enum: ['agree', 'disagree'], required: true },
     confidence: { type: Number, min: 1, max: 5, required: true },
     firstDecision: { type: String, enum: ['agree', 'disagree'], required: false },
