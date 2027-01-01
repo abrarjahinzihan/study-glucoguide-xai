@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import {
   clearSessionToken,
+  getCompletedFlag,
   getSavedSessionToken,
+  saveCompletedFlag,
   saveSessionToken,
   studyApi,
 } from './api';
@@ -29,6 +31,13 @@ function StudyApp({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [navNotice, setNavNotice] = useState<string | null>(null);
+  const isTestMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('test') === '1';
+  const [completedOnDevice, setCompletedOnDevice] = useState<boolean>(() =>
+    Boolean(getCompletedFlag())
+  );
+  const alreadyCompletedOnDevice = !isTestMode && completedOnDevice;
   const [hasSavedToken, setHasSavedToken] = useState(() => Boolean(getSavedSessionToken()));
   const lastStepKeyRef = useRef<string>('');
 
@@ -55,6 +64,7 @@ function StudyApp({
   }, []);
 
   const handleStartNew = async () => {
+    if (alreadyCompletedOnDevice) return;
     setLoading(true);
     setError(null);
     try {
@@ -63,7 +73,7 @@ function StudyApp({
         setSession(state);
         return;
       }
-      const state = await studyApi.start();
+      const state = await studyApi.start(isTestMode);
       if (state.sessionToken) {
         saveSessionToken(state.sessionToken);
         setToken(state.sessionToken);
@@ -253,6 +263,10 @@ function StudyApp({
     setError(null);
     try {
       const state = await studyApi.finish(token, payload);
+      if (state.participant.stage === 'done') {
+        saveCompletedFlag(state.participant.participantId);
+        setCompletedOnDevice(true);
+      }
       setSession(state);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not complete the study.');
@@ -270,6 +284,7 @@ function StudyApp({
           error={error}
           hasResumeSession={hasSavedToken}
           onResume={() => void handleResume()}
+          alreadyCompletedOnDevice={alreadyCompletedOnDevice}
         />
       );
     }
