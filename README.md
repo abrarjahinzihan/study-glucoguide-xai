@@ -51,6 +51,8 @@ Full-stack **MERN + TypeScript** clinical AI user study website prepared from th
    PARTICIPANT_HASH_SECRET=replace-with-long-random-secret-string
    ```
    And set `VITE_GOOGLE_CLIENT_ID` (same value as `GOOGLE_CLIENT_ID`) in `client/.env` or Render environment variables.
+
+   > **Note:** On Render, set `GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID`, and `PARTICIPANT_HASH_SECRET` under **Environment** and trigger a deploy. In Google Cloud Console, add `https://study-glucoguide-xai.onrender.com` to **Authorized JavaScript origins** on your OAuth 2.0 Client ID. For testing without Google Sign-In, open `/?test=1`.
 3. Run development servers (Express API on `:4000`, Vite frontend on `:5173`):
    ```bash
    npm run dev
