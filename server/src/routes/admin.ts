@@ -88,6 +88,7 @@ adminRouter.get('/overview', async (req: Request, res: Response) => {
       surveysCompleted: pSurveys.length,
       favouriteVersion: p.favouriteVersion ?? null,
       favouriteReason: p.favouriteReason ?? '',
+      signedIn: Boolean(p.participantKey),
       quality,
       startedAt: p.startedAt,
       completedAt: p.completedAt ?? null,
@@ -173,10 +174,25 @@ adminRouter.get('/participants/:id', async (req: Request, res: Response) => {
     participant: {
       ...participant,
       sessionToken: undefined,
+      participantKey: undefined,
+      signedIn: Boolean(participant.participantKey),
     },
     responses: detailedResponses,
     surveys: detailedSurveys,
   });
+});
+
+/**
+ * POST /api/admin/participants/:id/reset-signin
+ * Deletes that participant's participantKey so researchers can re-test with their Google account.
+ */
+adminRouter.post('/participants/:id/reset-signin', async (req: Request, res: Response) => {
+  const updated = await store.resetParticipantSignIn(req.params.id);
+  if (!updated) {
+    res.status(404).json({ error: 'Participant not found.' });
+    return;
+  }
+  res.json({ ok: true, participantId: updated.participantId });
 });
 
 /**
@@ -299,7 +315,12 @@ adminRouter.get('/export/full.json', async (_req: Request, res: Response) => {
   const payload = {
     exportedAt: new Date().toISOString(),
     analytics: buildAnalytics(participants, cases, responses, surveys),
-    participants: participants.map((p) => ({ ...p, sessionToken: undefined })),
+    participants: participants.map((p) => ({
+      ...p,
+      sessionToken: undefined,
+      participantKey: undefined,
+      signedIn: Boolean(p.participantKey),
+    })),
     cases,
     responses,
     surveys,
