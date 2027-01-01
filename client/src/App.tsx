@@ -27,7 +27,6 @@ function StudyApp({
   const [token, setToken] = useState<string>(() => getSavedSessionToken());
   const [session, setSession] = useState<SessionState | null>(null);
   const [loading, setLoading] = useState(false);
-  const [initializing, setInitializing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [navNotice, setNavNotice] = useState<string | null>(null);
   const [hasSavedToken, setHasSavedToken] = useState(() => Boolean(getSavedSessionToken()));
@@ -263,14 +262,6 @@ function StudyApp({
   };
 
   const renderStage = () => {
-    if (initializing) {
-      return (
-        <div className="mx-auto max-w-[420px] rounded-xl border border-[#dce4e6] bg-white p-8 text-center text-[14.5px] text-[#55676b] shadow-sm">
-          Loading study session…
-        </div>
-      );
-    }
-
     if (!session || session.participant.stage === 'consent') {
       return (
         <WelcomePage
