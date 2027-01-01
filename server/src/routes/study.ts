@@ -65,7 +65,13 @@ function toParticipantCasePayload(
   item: CaseItem,
   version: Version,
   displayNumber: number,
-  totalInPhase: number
+  totalInPhase: number,
+  options?: {
+    blockNumber?: 1 | 2 | 3;
+    caseInBlock?: number;
+    savedDecision?: 'agree' | 'disagree';
+    savedConfidence?: 1 | 2 | 3 | 4 | 5;
+  }
 ): ParticipantCasePayload {
   const showWhyPanel = version === 'B' || version === 'C';
   const showEvidencePanels = version === 'C';
@@ -73,6 +79,9 @@ function toParticipantCasePayload(
     item.outcome === 'missed_spike' ||
     item.riskDisplay.toLowerCase().includes('no alert') ||
     item.riskDisplay.toLowerCase().includes('under 10%');
+
+  const blockNumber = options?.blockNumber ?? 1;
+  const caseInBlock = options?.caseInBlock ?? displayNumber;
 
   const payload: ParticipantCasePayload = {
     caseId: item.caseId,
@@ -83,6 +92,14 @@ function toParticipantCasePayload(
     alertTime: item.alertTime,
     riskDisplay: isLowRiskNoAlert ? 'No alert: low risk (under 10%)' : item.riskDisplay,
     glucoseHistory: item.glucoseHistory,
+    layoutKind: versionToLayoutKind(version),
+    blockNumber,
+    caseInBlock,
+    totalInBlock: CASES_PER_BLOCK,
+    isFirstInBlock: caseInBlock === 1,
+    canGoBack: !item.isPractice && caseInBlock > 1,
+    savedDecision: options?.savedDecision,
+    savedConfidence: options?.savedConfidence,
     showWhyPanel,
     showEvidencePanels,
     isLowRiskNoAlert,
@@ -154,35 +171,21 @@ async function buildSessionState(p: Participant) {
       }[]
     | undefined;
 
-  if (p.stage === 'practice') {
-    const practiceCases = await store.getCases({ isPractice: true });
-    const item = practiceCases[p.practiceIndex];
-    if (item) {
-      const version: Version =
-        item.practiceVersion ?? (['A', 'B', 'C'][p.practiceIndex % 3] as Version);
-      currentCase = toParticipantCasePayload(
-        item,
-        version,
-        p.practiceIndex + 1,
-        Math.min(practiceCases.length, TOTAL_PRACTICE_CASES)
-      );
-    }
-  } else if (p.stage === 'section_intro') {
-    const block = getBlockForCaseNumber(p.caseNumber);
-    const version = getVersionForBlock(p.group, block);
-    sectionIntro = {
-      blockNumber: block,
-      caseRange: block === 1 ? 'Cases 1–5' : block === 2 ? 'Cases 6–10' : 'Cases 11–15',
-      description: describeLayout(version),
-      layoutKind: versionToLayoutKind(version),
-    };
-  } else if (p.stage === 'cases') {
+  if (p.stage === 'cases') {
     const studyCases = await store.getCases({ isPractice: false });
     const item = resolveStudyCaseForNumber(studyCases, p, p.caseNumber);
     if (item) {
       const block = getBlockForCaseNumber(p.caseNumber);
       const version = getVersionForBlock(p.group, block);
-      currentCase = toParticipantCasePayload(item, version, p.caseNumber, TOTAL_STUDY_CASES);
+      const caseInBlock = ((p.caseNumber - 1) % CASES_PER_BLOCK) + 1;
+      const existingList = await store.getResponses(p.participantId);
+      const existing = existingList.find((r) => !r.isPractice && r.caseId === item.caseId);
+      currentCase = toParticipantCasePayload(item, version, p.caseNumber, TOTAL_STUDY_CASES, {
+        blockNumber: block,
+        caseInBlock,
+        savedDecision: existing ? existing.finalDecision ?? existing.decision : undefined,
+        savedConfidence: existing ? existing.finalConfidence ?? existing.confidence : undefined,
+      });
     }
   } else if (p.stage === 'final') {
     blockSummaryForFinal = ([1, 2, 3] as const).map((block) => {
@@ -315,15 +318,15 @@ studyRouter.post('/about', async (req: Request, res: Response) => {
 
 /**
  * POST /api/study/begin-practice
- * Moves from practice intro screen into Practice 1 of 3.
+ * Moves from the Screen Guide (practice_intro) straight to Study Case 1 (practice cases removed).
  */
 studyRouter.post('/begin-practice', async (req: Request, res: Response) => {
   const p = await requireParticipant(req, res);
   if (!p) return;
 
   const updated = await store.updateParticipant(p.participantId, {
-    stage: 'practice',
-    practiceIndex: 0,
+    stage: 'cases',
+    caseNumber: 1,
   });
   if (!updated) {
     res.status(404).json({ error: 'Participant not found.' });
@@ -334,27 +337,37 @@ studyRouter.post('/begin-practice', async (req: Request, res: Response) => {
 });
 
 /**
- * POST /api/study/begin-section
- * Moves from section_intro screen into the first case of that section.
+ * POST /api/study/back
+ * Goes back one step within the allowed scope:
+ * - practice_intro (Screen Guide) -> about
+ * - cases (caseInBlock > 1) -> previous case in the CURRENT part of 5 only
  */
-studyRouter.post('/begin-section', async (req: Request, res: Response) => {
+studyRouter.post('/back', async (req: Request, res: Response) => {
   const p = await requireParticipant(req, res);
   if (!p) return;
 
-  if (p.stage !== 'section_intro') {
-    res.status(400).json({ error: 'Not currently on a section intro screen.' });
+  if (p.stage === 'practice_intro') {
+    const updated = await store.updateParticipant(p.participantId, { stage: 'about' });
+    const state = await buildSessionState(updated!);
+    res.json(state);
     return;
   }
 
-  const updated = await store.updateParticipant(p.participantId, {
-    stage: 'cases',
-  });
-  if (!updated) {
-    res.status(404).json({ error: 'Participant not found.' });
+  if (p.stage === 'cases') {
+    const caseInBlock = ((p.caseNumber - 1) % CASES_PER_BLOCK) + 1;
+    if (caseInBlock <= 1) {
+      res.status(400).json({ error: 'Cannot go back before the first case of this part.' });
+      return;
+    }
+    const updated = await store.updateParticipant(p.participantId, {
+      caseNumber: p.caseNumber - 1,
+    });
+    const state = await buildSessionState(updated!);
+    res.json(state);
     return;
   }
-  const state = await buildSessionState(updated);
-  res.json(state);
+
+  res.status(400).json({ error: 'Cannot go back from this screen.' });
 });
 
 /**
@@ -377,44 +390,6 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
   }
   const elapsed = Math.max(0, Math.round(Number(timeTakenMs) || 0));
 
-  if (p.stage === 'practice') {
-    const practiceCases = await store.getCases({ isPractice: true });
-    const current = practiceCases[p.practiceIndex];
-    if (!current || current.caseId !== caseId) {
-      res.status(409).json({ error: 'Case mismatch. Refreshing your current step.' });
-      return;
-    }
-    const version: Version =
-      current.practiceVersion ?? (['A', 'B', 'C'][p.practiceIndex % 3] as Version);
-
-    await store.saveResponse({
-      id: `${p.participantId}-practice-${p.practiceIndex + 1}`,
-      participantId: p.participantId,
-      group: p.group,
-      caseId: current.caseId,
-      isPractice: true,
-      caseNumber: p.practiceIndex + 1,
-      blockNumber: null,
-      version,
-      decision,
-      confidence: confNum as 1 | 2 | 3 | 4 | 5,
-      timeTakenMs: elapsed,
-      answeredAt: new Date().toISOString(),
-    });
-
-    const nextIdx = p.practiceIndex + 1;
-    const donePractice = nextIdx >= Math.min(practiceCases.length, TOTAL_PRACTICE_CASES);
-    const updated = await store.updateParticipant(
-      p.participantId,
-      donePractice
-        ? { stage: 'section_intro', practiceIndex: nextIdx, caseNumber: 1 }
-        : { practiceIndex: nextIdx }
-    );
-    const state = await buildSessionState(updated!);
-    res.json(state);
-    return;
-  }
-
   if (p.stage === 'cases') {
     const studyCases = await store.getCases({ isPractice: false });
     const current = resolveStudyCaseForNumber(studyCases, p, p.caseNumber);
@@ -425,6 +400,22 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
     const block = getBlockForCaseNumber(p.caseNumber);
     const version = getVersionForBlock(p.group, block);
 
+    const existingList = await store.getResponses(p.participantId);
+    const existing = existingList.find((r) => !r.isPractice && r.caseId === current.caseId);
+
+    const firstDecision = existing ? existing.firstDecision ?? existing.decision : decision;
+    const firstConfidence = existing
+      ? existing.firstConfidence ?? existing.confidence
+      : (confNum as 1 | 2 | 3 | 4 | 5);
+    const prevFinalDecision = existing ? existing.finalDecision ?? existing.decision : null;
+    const prevFinalConfidence = existing ? existing.finalConfidence ?? existing.confidence : null;
+    const didChangeThisVisit =
+      existing !== undefined &&
+      (prevFinalDecision !== decision || prevFinalConfidence !== confNum);
+    const changeCount = (existing?.changeCount ?? 0) + (didChangeThisVisit ? 1 : 0);
+    const changed = changeCount > 0;
+    const totalTimeTakenMs = (existing?.timeTakenMs ?? 0) + elapsed;
+
     await store.saveResponse({
       id: `${p.participantId}-case-${p.caseNumber}`,
       participantId: p.participantId,
@@ -434,9 +425,15 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
       caseNumber: p.caseNumber,
       blockNumber: block,
       version,
-      decision,
-      confidence: confNum as 1 | 2 | 3 | 4 | 5,
-      timeTakenMs: elapsed,
+      decision: firstDecision,
+      confidence: firstConfidence,
+      firstDecision,
+      firstConfidence,
+      finalDecision: decision,
+      finalConfidence: confNum as 1 | 2 | 3 | 4 | 5,
+      changed,
+      changeCount,
+      timeTakenMs: totalTimeTakenMs,
       answeredAt: new Date().toISOString(),
     });
 
@@ -537,7 +534,7 @@ studyRouter.post('/survey', async (req: Request, res: Response) => {
   const nextPatch: Partial<Participant> =
     block === 3
       ? { stage: 'final', currentSurveyBlock: null }
-      : { stage: 'section_intro', currentSurveyBlock: null, caseNumber: block * CASES_PER_BLOCK + 1 };
+      : { stage: 'cases', currentSurveyBlock: null, caseNumber: block * CASES_PER_BLOCK + 1 };
 
   const updated = await store.updateParticipant(p.participantId, nextPatch);
   const state = await buildSessionState(updated!);
@@ -557,40 +554,55 @@ studyRouter.post('/finish', async (req: Request, res: Response) => {
     return;
   }
 
-  const ranksByBlock = req.body?.ranksByBlock;
-  if (!ranksByBlock || typeof ranksByBlock !== 'object') {
-    res.status(400).json({ error: 'Please rank all three layouts from 1 to 3.' });
-    return;
-  }
-
-  const r1 = Number(ranksByBlock[1] ?? ranksByBlock['1']);
-  const r2 = Number(ranksByBlock[2] ?? ranksByBlock['2']);
-  const r3 = Number(ranksByBlock[3] ?? ranksByBlock['3']);
-  const validSet = new Set([1, 2, 3]);
-  if (!validSet.has(r1) || !validSet.has(r2) || !validSet.has(r3) || new Set([r1, r2, r3]).size !== 3) {
-    res.status(400).json({ error: 'Each rank (1, 2, and 3) must be used once.' });
-    return;
-  }
-
-  const blockRankMap: Record<1 | 2 | 3, 1 | 2 | 3> = {
-    1: r1 as 1 | 2 | 3,
-    2: r2 as 1 | 2 | 3,
-    3: r3 as 1 | 2 | 3,
-  };
-
   let rankA: 1 | 2 | 3 = 1;
   let rankB: 1 | 2 | 3 = 2;
   let rankC: 1 | 2 | 3 = 3;
   let favouriteBlock: 1 | 2 | 3 = 1;
 
-  ([1, 2, 3] as const).forEach((block) => {
-    const version = getVersionForBlock(p.group, block);
-    const rank = blockRankMap[block];
-    if (version === 'A') rankA = rank;
-    if (version === 'B') rankB = rank;
-    if (version === 'C') rankC = rank;
-    if (rank === 1) favouriteBlock = block;
-  });
+  const ranksByVersion = req.body?.ranksByVersion;
+  const ranksByBlock = req.body?.ranksByBlock;
+  const validSet = new Set([1, 2, 3]);
+
+  if (ranksByVersion && typeof ranksByVersion === 'object') {
+    const rA = Number(ranksByVersion.A);
+    const rB = Number(ranksByVersion.B);
+    const rC = Number(ranksByVersion.C);
+    if (!validSet.has(rA) || !validSet.has(rB) || !validSet.has(rC) || new Set([rA, rB, rC]).size !== 3) {
+      res.status(400).json({ error: 'Each rank (1, 2, and 3) must be used once.' });
+      return;
+    }
+    rankA = rA as 1 | 2 | 3;
+    rankB = rB as 1 | 2 | 3;
+    rankC = rC as 1 | 2 | 3;
+    const topVersion: Version = rankA === 1 ? 'A' : rankB === 1 ? 'B' : 'C';
+    favouriteBlock = ([1, 2, 3] as const).find(
+      (b) => getVersionForBlock(p.group, b) === topVersion
+    ) ?? 1;
+  } else if (ranksByBlock && typeof ranksByBlock === 'object') {
+    const r1 = Number(ranksByBlock[1] ?? ranksByBlock['1']);
+    const r2 = Number(ranksByBlock[2] ?? ranksByBlock['2']);
+    const r3 = Number(ranksByBlock[3] ?? ranksByBlock['3']);
+    if (!validSet.has(r1) || !validSet.has(r2) || !validSet.has(r3) || new Set([r1, r2, r3]).size !== 3) {
+      res.status(400).json({ error: 'Each rank (1, 2, and 3) must be used once.' });
+      return;
+    }
+    const blockRankMap: Record<1 | 2 | 3, 1 | 2 | 3> = {
+      1: r1 as 1 | 2 | 3,
+      2: r2 as 1 | 2 | 3,
+      3: r3 as 1 | 2 | 3,
+    };
+    ([1, 2, 3] as const).forEach((block) => {
+      const version = getVersionForBlock(p.group, block);
+      const rank = blockRankMap[block];
+      if (version === 'A') rankA = rank;
+      if (version === 'B') rankB = rank;
+      if (version === 'C') rankC = rank;
+      if (rank === 1) favouriteBlock = block;
+    });
+  } else {
+    res.status(400).json({ error: 'Please rank all three layouts from 1 to 3.' });
+    return;
+  }
 
   const reason =
     typeof req.body?.favouriteReason === 'string'
