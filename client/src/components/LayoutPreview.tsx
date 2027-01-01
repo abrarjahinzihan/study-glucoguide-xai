@@ -1,3 +1,4 @@
+import { getLayoutMeta } from '../layouts';
 import type { LayoutKind } from '../types';
 
 interface LayoutPreviewProps {
@@ -13,25 +14,38 @@ export function LayoutPreview({ layoutKind, size = 'md' }: LayoutPreviewProps) {
   const showWhy = layoutKind === 'alert_why' || layoutKind === 'alert_why_evidence';
   const showEvidence = layoutKind === 'alert_why_evidence';
   const isSmall = size === 'sm';
+  const meta = getLayoutMeta(layoutKind);
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-[#d6e0e2] bg-white shadow-sm select-none ${
-        isSmall ? 'w-full max-w-[230px] p-2' : 'w-full max-w-[440px] p-3'
+      className={`overflow-hidden rounded-lg border bg-white shadow-sm select-none ${
+        isSmall ? 'w-full max-w-[230px]' : 'w-full max-w-[440px]'
       }`}
+      style={{ borderColor: meta.borderColor }}
       aria-hidden="true"
     >
-      {/* Top alert banner */}
+      {/* Coloured top bar */}
       <div
-        className={`flex items-center justify-between rounded bg-[#eaf5f4] ${
-          isSmall ? 'mb-1.5 px-2 py-1 text-[8px]' : 'mb-2.5 px-2.5 py-1.5 text-[10.5px]'
+        className={`font-semibold text-white ${
+          isSmall ? 'px-2 py-1 text-[7.5px]' : 'px-3 py-1.5 text-[10px]'
         }`}
+        style={{ backgroundColor: meta.barBg }}
       >
-        <span className="font-bold text-[#0c7c73]">Patient XX · 17:20</span>
-        <span className="font-medium text-[#1f3033]">
-          Risk: <strong className="text-[#df5333]">about 30%</strong>
-        </span>
+        {meta.badgeLabel}
       </div>
+
+      <div className={isSmall ? 'p-2' : 'p-3'}>
+        {/* Top alert banner */}
+        <div
+          className={`flex items-center justify-between rounded bg-[#eaf5f4] ${
+            isSmall ? 'mb-1.5 px-2 py-1 text-[8px]' : 'mb-2.5 px-2.5 py-1.5 text-[10.5px]'
+          }`}
+        >
+          <span className="font-bold text-[#0c7c73]">Patient XX · 17:20</span>
+          <span className="font-medium text-[#1f3033]">
+            Risk: <strong className="text-[#df5333]">about 30%</strong>
+          </span>
+        </div>
 
       {/* Main area: Chart + optional right column */}
       <div
@@ -148,6 +162,7 @@ export function LayoutPreview({ layoutKind, size = 'md' }: LayoutPreviewProps) {
             </span>
           ))}
         </div>
+      </div>
       </div>
     </div>
   );
