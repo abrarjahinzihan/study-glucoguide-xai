@@ -86,6 +86,10 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const studyApi = {
+  getConfig(): Promise<{ googleClientId: string | null; googleSignInEnabled: boolean }> {
+    return apiFetch('/api/study/config');
+  },
+
   start(isTest = false): Promise<SessionState> {
     return apiFetch<SessionState>('/api/study/start', {
       method: 'POST',
