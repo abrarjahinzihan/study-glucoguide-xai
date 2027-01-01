@@ -4,6 +4,7 @@ import {
   CASES_PER_BLOCK,
   TOTAL_PRACTICE_CASES,
   TOTAL_STUDY_CASES,
+  config,
   getBlockForCaseNumber,
   getVersionForBlock,
 } from '../config';
@@ -234,6 +235,19 @@ async function requireParticipant(req: Request, res: Response): Promise<Particip
   }
   return participant;
 }
+
+/**
+ * GET /api/study/config
+ * Returns public client configuration (Google OAuth Client ID only, never secrets).
+ * Allows the frontend to render Google Sign-In even if VITE_GOOGLE_CLIENT_ID was not
+ * baked in at build time.
+ */
+studyRouter.get('/config', (_req: Request, res: Response) => {
+  res.json({
+    googleClientId: config.googleClientId || null,
+    googleSignInEnabled: Boolean(config.googleClientId && config.participantHashSecret),
+  });
+});
 
 /**
  * POST /api/study/google-signin
