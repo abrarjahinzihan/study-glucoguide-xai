@@ -493,7 +493,8 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
   const p = await requireParticipant(req, res);
   if (!p) return;
 
-  const { caseId, decision, confidence, timeTakenMs } = req.body ?? {};
+  const { caseId, decision, confidence, timeTakenMs, ownGuess, ownGuessTimeMs, aiStepTimeMs } =
+    req.body ?? {};
   if (decision !== 'agree' && decision !== 'disagree') {
     res.status(400).json({ error: 'Decision must be "agree" or "disagree".' });
     return;
@@ -504,6 +505,8 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
     return;
   }
   const elapsed = Math.max(0, Math.round(Number(timeTakenMs) || 0));
+  const guessElapsed = Math.max(0, Math.round(Number(ownGuessTimeMs) || 0));
+  const aiElapsed = Math.max(0, Math.round(Number(aiStepTimeMs) || 0));
 
   if (p.stage === 'cases') {
     const studyCases = await store.getCases({ isPractice: false });
@@ -518,10 +521,24 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
     const existingList = await store.getResponses(p.participantId);
     const existing = existingList.find((r) => !r.isPractice && r.caseId === current.caseId);
 
+    // Step 1 own guess is locked after the first tap
+    const lockedOwnGuess: 'yes' | 'no' | undefined =
+      existing?.ownGuess ?? (ownGuess === 'yes' || ownGuess === 'no' ? ownGuess : undefined);
+    const ownGuessCorrect =
+      lockedOwnGuess !== undefined ? isOwnGuessCorrect(current.outcome, lockedOwnGuess) : undefined;
+    const savedOwnGuessTimeMs = existing?.ownGuessTimeMs ?? (guessElapsed || undefined);
+    const savedAiStepTimeMs = (existing?.aiStepTimeMs ?? 0) + aiElapsed || undefined;
+
     const firstDecision = existing ? existing.firstDecision ?? existing.decision : decision;
     const firstConfidence = existing
       ? existing.firstConfidence ?? existing.confidence
       : (confNum as 1 | 2 | 3 | 4 | 5);
+    const reliance =
+      existing?.reliance ??
+      (lockedOwnGuess !== undefined
+        ? computeReliance(current.outcome, lockedOwnGuess, firstDecision)
+        : undefined);
+
     const prevFinalDecision = existing ? existing.finalDecision ?? existing.decision : null;
     const prevFinalConfidence = existing ? existing.finalConfidence ?? existing.confidence : null;
     const didChangeThisVisit =
@@ -540,6 +557,11 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
       caseNumber: p.caseNumber,
       blockNumber: block,
       version,
+      ownGuess: lockedOwnGuess,
+      ownGuessCorrect,
+      ownGuessTimeMs: savedOwnGuessTimeMs,
+      aiStepTimeMs: savedAiStepTimeMs,
+      reliance,
       decision: firstDecision,
       confidence: firstConfidence,
       firstDecision,
