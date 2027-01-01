@@ -104,11 +104,14 @@ export interface ParticipantAbout {
   glucoseReadFrequency: string;
 }
 
+export type ParticipantType = 'Real' | 'Pilot' | 'Test';
+
 export interface Participant {
   participantId: string; // e.g. "P05"
   participantNum: number; // e.g. 5
   sessionToken: string; // opaque token stored in browser to resume safely
   group: GroupNumber;
+  participantType: ParticipantType;
   consentedAt: string;
   about?: ParticipantAbout;
   stage: StudyStage;
