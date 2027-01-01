@@ -108,6 +108,14 @@ export interface NasaTlxScores {
 // --- Researcher Admin types ---
 export type Version = 'A' | 'B' | 'C';
 export type CaseOutcome = 'right_alert' | 'false_alarm' | 'missed_spike';
+export type ParticipantType = 'Real' | 'Pilot' | 'Test';
+export type ParticipantFilter = 'real' | 'real_pilot' | 'all';
+
+export interface CaseTypeCountPct {
+  correct: number;
+  total: number;
+  pct: number | null;
+}
 
 export interface VersionStats {
   version: Version;
@@ -125,12 +133,51 @@ export interface VersionStats {
   avgTrust: number | null;
   avgNasaTlx: number | null;
   avgRank: number | null;
+  avgConfidenceCorrect: number | null;
+  avgConfidenceWrong: number | null;
+  changedCount: number;
+  caseTypeBreakdown: {
+    rightAlert: CaseTypeCountPct;
+    falseAlarm: CaseTypeCountPct;
+    missedSpike: CaseTypeCountPct;
+  };
   favouriteCount: number;
   surveyCount: number;
 }
 
+export interface PerCaseStat {
+  caseId: string;
+  patientLabel: string;
+  alertTime: string;
+  outcome: CaseOutcome;
+  isNearMiss: boolean;
+  answersCount: number;
+  agreePct: number | null;
+  correctPct: number | null;
+  versionAPct: number | null;
+  versionBPct: number | null;
+  versionCPct: number | null;
+}
+
+export interface DropOffStat {
+  stageLabel: string;
+  count: number;
+}
+
+export interface ParticipantQuality {
+  participantType: ParticipantType;
+  flagVeryFast: boolean;
+  flagSameAnswer: boolean;
+  flagShortSession: boolean;
+  flagLongSession: boolean;
+  flagReasons: string[];
+  totalTimeMin: number;
+  lastStageLabel: string;
+}
+
 export interface AdminParticipantSummary {
   participantId: string;
+  participantType: ParticipantType;
   group: 1 | 2 | 3;
   stage: StudyStage;
   about?: {
@@ -144,12 +191,14 @@ export interface AdminParticipantSummary {
   surveysCompleted: number;
   favouriteVersion: Version | null;
   favouriteReason: string;
+  quality: ParticipantQuality;
   startedAt: string;
   completedAt: string | null;
 }
 
 export interface AdminOverview {
   storageMode: 'mongodb' | 'local-json';
+  participantFilter?: ParticipantFilter;
   caseCounts: {
     total: number;
     practice: number;
@@ -162,9 +211,12 @@ export interface AdminOverview {
     inProgressParticipants: number;
     byGroup: Record<'1' | '2' | '3', number>;
     totalStudyResponses: number;
+    totalChangedCount: number;
     overallAccuracyPct: number;
     overallBalancedAccuracyPct: number;
     versionStats: VersionStats[];
+    perCaseStats: PerCaseStat[];
+    dropOffCounts: DropOffStat[];
   };
   participants: AdminParticipantSummary[];
 }
