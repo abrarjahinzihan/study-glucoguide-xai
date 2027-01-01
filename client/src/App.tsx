@@ -339,6 +339,11 @@ function StudyApp({
           alreadyDone={googleAlreadyDone}
           error={signInError}
           onRetry={() => setSignInError(null)}
+          onBack={() => {
+            setShowSignIn(false);
+            setSignInError(null);
+            setGoogleAlreadyDone(false);
+          }}
         />
       );
     }
