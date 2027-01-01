@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import {
   clearSessionToken,
@@ -29,7 +29,9 @@ function StudyApp({
   const [loading, setLoading] = useState(false);
   const [initializing, setInitializing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [navNotice, setNavNotice] = useState<string | null>(null);
   const [hasSavedToken, setHasSavedToken] = useState(() => Boolean(getSavedSessionToken()));
+  const lastStepKeyRef = useRef<string>('');
 
   // Auto-resume only if user clicks Resume, or silently check validity
   useEffect(() => {
@@ -129,9 +131,11 @@ function StudyApp({
     }
   };
 
-  const handleBack = async () => {
+  const handleBack = useCallback(async () => {
+    if (!token) return;
     setLoading(true);
     setError(null);
+    setNavNotice(null);
     try {
       const state = await studyApi.goBack(token);
       setSession(state);
@@ -140,7 +144,61 @@ function StudyApp({
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
+
+  // Push a history entry whenever the study step changes so browser Back is intercepted
+  useEffect(() => {
+    if (!session) return;
+    const stepKey = `${session.participant.stage}:${session.participant.caseNumber}:${session.participant.currentSurveyBlock ?? ''}`;
+    if (lastStepKeyRef.current !== stepKey) {
+      lastStepKeyRef.current = stepKey;
+      window.history.pushState({ studyStep: stepKey }, '', window.location.pathname);
+    }
+    setNavNotice(null);
+  }, [session]);
+
+  // Handle browser Back arrow via popstate
+  useEffect(() => {
+    if (!session || session.participant.stage === 'consent' || session.participant.stage === 'done') {
+      return;
+    }
+
+    const onPopState = () => {
+      const stepKey = `${session.participant.stage}:${session.participant.caseNumber}:${session.participant.currentSurveyBlock ?? ''}`;
+      window.history.pushState({ studyStep: stepKey }, '', window.location.pathname);
+
+      const stage = session.participant.stage;
+      const canGoBackHere =
+        stage === 'practice_intro' ||
+        stage === 'survey' ||
+        (stage === 'cases' && Boolean(session.currentCase?.canGoBack));
+
+      if (canGoBackHere) {
+        void handleBack();
+      } else {
+        setNavNotice("You can't go back from this page.");
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [session, handleBack]);
+
+  // Warn before closing or refreshing tab while study is active
+  useEffect(() => {
+    if (!session || session.participant.stage === 'consent' || session.participant.stage === 'done') {
+      return;
+    }
+
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = 'Leave the study? Your progress is saved.';
+      return 'Leave the study? Your progress is saved.';
+    };
+
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [session]);
 
   const handleCaseAnswer = async (payload: {
     caseId: string;
@@ -231,7 +289,6 @@ function StudyApp({
             initialAbout={participant.about}
             submitting={loading}
             onSubmit={(p) => void handleAboutSubmit(p)}
-            onBack={handleResetForNewParticipant}
             error={error}
           />
         );
@@ -269,6 +326,7 @@ function StudyApp({
             blockNumber={participant.currentSurveyBlock ?? 1}
             submitting={loading}
             onSubmit={(p) => void handleSurveySubmit(p)}
+            onBack={() => void handleBack()}
             error={error}
           />
         );
@@ -299,7 +357,14 @@ function StudyApp({
 
   return (
     <div className="theme-page flex min-h-screen flex-col justify-between px-3 py-4 sm:px-6 sm:py-8">
-      <div className="mx-auto mb-3 flex w-full max-w-[980px] justify-end">
+      <div className="mx-auto mb-3 flex w-full max-w-[980px] items-center justify-between gap-2">
+        <div>
+          {navNotice && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[13px] font-medium text-amber-800">
+              {navNotice}
+            </div>
+          )}
+        </div>
         <ThemeSelector theme={theme} onChange={onThemeChange} />
       </div>
 
