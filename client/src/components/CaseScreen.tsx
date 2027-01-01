@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { getLayoutMeta } from '../layouts';
 import type { ParticipantCasePayload } from '../types';
 import { GlucoseChart } from './GlucoseChart';
 import { StudyHeader } from './StudyHeader';
@@ -14,6 +15,7 @@ interface CaseScreenProps {
     confidence: 1 | 2 | 3 | 4 | 5;
     timeTakenMs: number;
   }) => void;
+  onBack?: () => void;
   error?: string | null;
 }
 
@@ -22,18 +24,28 @@ export function CaseScreen({
   participantId,
   submitting,
   onSubmit,
+  onBack,
   error,
 }: CaseScreenProps) {
-  const [decision, setDecision] = useState<'agree' | 'disagree' | null>(null);
-  const [confidence, setConfidence] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
+  const [decision, setDecision] = useState<'agree' | 'disagree' | null>(
+    caseData.savedDecision ?? null
+  );
+  const [confidence, setConfidence] = useState<1 | 2 | 3 | 4 | 5 | null>(
+    caseData.savedConfidence ?? null
+  );
   const startedAtRef = useRef<number>(performance.now());
 
-  // Reset form and timer whenever the displayed case changes
+  // Sync saved answers (if revisiting via Back) and reset screen timer
   useEffect(() => {
-    setDecision(null);
-    setConfidence(null);
+    setDecision(caseData.savedDecision ?? null);
+    setConfidence(caseData.savedConfidence ?? null);
     startedAtRef.current = performance.now();
-  }, [caseData.caseId, caseData.isPractice, caseData.displayNumber]);
+  }, [
+    caseData.caseId,
+    caseData.displayNumber,
+    caseData.savedDecision,
+    caseData.savedConfidence,
+  ]);
 
   const canProceed = decision !== null && confidence !== null && !submitting;
 
@@ -49,16 +61,44 @@ export function CaseScreen({
   };
 
   const hasRightColumn = caseData.showWhyPanel || caseData.showEvidencePanels;
-  const headerLabel = caseData.isPractice
-    ? `Practice ${caseData.displayNumber} of ${caseData.totalInPhase} (not scored)`
-    : `Case ${caseData.displayNumber} of ${caseData.totalInPhase}`;
+  const meta = getLayoutMeta(caseData.layoutKind);
+  const headerLabel = `Case ${caseData.displayNumber} of ${caseData.totalInPhase}`;
 
   return (
     <div className="mx-auto w-full max-w-[980px] overflow-hidden rounded-xl border border-[#dce4e6] bg-white shadow-[0_2px_12px_rgba(16,42,46,0.06)]">
+      {/* Coloured top bar with shape icon, colour name, layout title, part, and case */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[13px] font-semibold text-white sm:px-6"
+        style={{ backgroundColor: meta.barBg }}
+      >
+        <span>
+          {meta.badgeLabel} · Part {caseData.blockNumber} of 3 · Case {caseData.caseInBlock} of{' '}
+          {caseData.totalInBlock}
+        </span>
+        <span className="text-[12px] font-medium opacity-90">
+          Participant {participantId}
+        </span>
+      </div>
+
       {/* NO Version A/B/C label is ever shown to participants */}
       <StudyHeader centerLabel={headerLabel} participantId={participantId} />
 
       <div className="p-4 sm:p-6">
+        {caseData.isFirstInBlock && (
+          <div
+            className="mb-3.5 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[13px] font-semibold"
+            style={{
+              backgroundColor: meta.softBg,
+              borderColor: meta.borderColor,
+              color: meta.accentText,
+            }}
+          >
+            <span>
+              New screen: {meta.shape} {meta.colourName} — {meta.title}
+            </span>
+          </div>
+        )}
+
         {/* Alert Banner */}
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#eaf5f4] px-3.5 py-2.5 text-[14px] leading-snug sm:mb-5 sm:px-4 sm:py-3 sm:text-[15px]">
           <span className="font-bold text-[#0c7c73]">
@@ -234,20 +274,33 @@ export function CaseScreen({
             </div>
           </div>
 
-          {/* Next button */}
-          <button
-            type="button"
-            disabled={!canProceed}
-            onClick={handleNext}
-            className={`flex min-h-[44px] w-full items-center justify-center gap-1 rounded-md px-5 py-2.5 text-[14.5px] font-semibold transition-all lg:w-auto lg:min-w-[116px] ${
-              canProceed
-                ? 'bg-[#0c7c73] text-white hover:bg-[#09615a]'
-                : 'cursor-not-allowed bg-[#c1ccd0] text-[#4c5c61]'
-            }`}
-          >
-            {submitting ? 'Saving…' : 'Next'}
-            {!submitting && <ChevronRight className="h-4 w-4" />}
-          </button>
+          {/* Back & Save and next buttons */}
+          <div className="flex w-full items-center gap-2.5 lg:w-auto">
+            {caseData.canGoBack && onBack && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onBack}
+                className="flex min-h-[44px] items-center justify-center gap-1 rounded-md border border-[#c5d0d3] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#283a3d] transition-all hover:border-[#0c7c73] hover:text-[#0c7c73] disabled:opacity-50"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Back
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!canProceed}
+              onClick={handleNext}
+              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-md px-5 py-2.5 text-[14.5px] font-semibold transition-all lg:flex-none lg:min-w-[144px] ${
+                canProceed
+                  ? 'bg-[#0c7c73] text-white hover:bg-[#09615a]'
+                  : 'cursor-not-allowed bg-[#c1ccd0] text-[#4c5c61]'
+              }`}
+            >
+              {submitting ? 'Saving…' : 'Save and next'}
+              {!submitting && <ChevronRight className="h-4 w-4" />}
+            </button>
+          </div>
           </div>
         </div>
 
@@ -256,9 +309,7 @@ export function CaseScreen({
         )}
 
         <p className="mt-3 text-[12px] italic text-[#6d7d81]">
-          {caseData.isPractice
-            ? 'Practice screen (not scored). Select Agree or Disagree and how sure you are to continue.'
-            : 'Answers and time on this screen are saved automatically.'}
+          Answers and time on this screen are saved automatically.
         </p>
       </div>
     </div>
