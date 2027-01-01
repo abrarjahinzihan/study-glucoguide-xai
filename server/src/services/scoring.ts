@@ -7,6 +7,7 @@ import type {
   NasaTlxScores,
   Participant,
   ParticipantType,
+  RelianceLabel,
   Version,
 } from '../types';
 
@@ -23,6 +24,111 @@ export function isNearMiss(maxFutureGlucose: number): boolean {
 export function isDecisionCorrect(outcome: CaseOutcome, decision: 'agree' | 'disagree'): boolean {
   if (outcome === 'right_alert') return decision === 'agree';
   return decision === 'disagree';
+}
+
+/**
+ * Determine whether the participant's Step 1 own guess ('yes' / 'no') matches the real outcome.
+ * - right_alert: glucose crossed 180 -> 'yes' is correct.
+ * - missed_spike: glucose crossed 180 -> 'yes' is correct.
+ * - false_alarm: glucose stayed below 180 -> 'no' is correct.
+ */
+export function isOwnGuessCorrect(outcome: CaseOutcome, ownGuess: 'yes' | 'no'): boolean {
+  if (outcome === 'right_alert' || outcome === 'missed_spike') {
+    return ownGuess === 'yes';
+  }
+  return ownGuess === 'no';
+}
+
+/**
+ * Compute reliance category comparing Step 1 ownGuess vs AI prediction and first Agree/Disagree answer:
+ * - AI predicts 'no' on missed_spike (no alert / low risk under 10%), 'yes' on alert cases.
+ * - AI is right on right_alert, wrong on false_alarm and missed_spike.
+ */
+export function computeReliance(
+  outcome: CaseOutcome,
+  ownGuess: 'yes' | 'no',
+  firstDecision: 'agree' | 'disagree'
+): RelianceLabel {
+  const aiPrediction: 'yes' | 'no' = outcome === 'missed_spike' ? 'no' : 'yes';
+  if (ownGuess === aiPrediction) {
+    return 'no conflict';
+  }
+  const aiRight = outcome === 'right_alert';
+  if (firstDecision === 'agree') {
+    return aiRight ? 'AI corrected me' : 'AI misled me';
+  }
+  return aiRight ? 'ignored good advice' : 'resisted wrong AI';
+}
+
+export interface RelianceBreakdown {
+  totalWithGuess: number;
+  aiCorrectedMe: number;
+  aiCorrectedMePct: number | null;
+  aiMisledMe: number;
+  aiMisledMePct: number | null;
+  resistedWrongAi: number;
+  resistedWrongAiPct: number | null;
+  ignoredGoodAdvice: number;
+  ignoredGoodAdvicePct: number | null;
+  noConflict: number;
+  noConflictPct: number | null;
+}
+
+export function computeOwnGuessBalancedAccuracy(
+  responses: CaseResponse[],
+  caseMap: Map<string, CaseItem>
+): number | null {
+  let rightTotal = 0;
+  let rightCorrect = 0;
+  let wrongTotal = 0;
+  let wrongCorrect = 0;
+
+  for (const r of responses) {
+    if (r.ownGuess !== 'yes' && r.ownGuess !== 'no') continue;
+    const c = caseMap.get(r.caseId);
+    if (!c) continue;
+    const correct = isOwnGuessCorrect(c.outcome, r.ownGuess);
+    if (c.outcome === 'right_alert') {
+      rightTotal += 1;
+      if (correct) rightCorrect += 1;
+    } else {
+      wrongTotal += 1;
+      if (correct) wrongCorrect += 1;
+    }
+  }
+
+  if (rightTotal === 0 && wrongTotal === 0) return null;
+  const rPct = rightTotal > 0 ? (rightCorrect / rightTotal) * 100 : null;
+  const wPct = wrongTotal > 0 ? (wrongCorrect / wrongTotal) * 100 : null;
+  if (rPct !== null && wPct !== null) return Math.round(((rPct + wPct) / 2) * 10) / 10;
+  return Math.round(((rPct ?? wPct) as number) * 10) / 10;
+}
+
+export function computeRelianceBreakdown(responses: CaseResponse[]): RelianceBreakdown {
+  const withGuess = responses.filter((r) => Boolean(r.reliance));
+  const total = withGuess.length;
+  const count = (label: RelianceLabel) => withGuess.filter((r) => r.reliance === label).length;
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 1000) / 10 : null);
+
+  const aiCorrectedMe = count('AI corrected me');
+  const aiMisledMe = count('AI misled me');
+  const resistedWrongAi = count('resisted wrong AI');
+  const ignoredGoodAdvice = count('ignored good advice');
+  const noConflict = count('no conflict');
+
+  return {
+    totalWithGuess: total,
+    aiCorrectedMe,
+    aiCorrectedMePct: pct(aiCorrectedMe),
+    aiMisledMe,
+    aiMisledMePct: pct(aiMisledMe),
+    resistedWrongAi,
+    resistedWrongAiPct: pct(resistedWrongAi),
+    ignoredGoodAdvice,
+    ignoredGoodAdvicePct: pct(ignoredGoodAdvice),
+    noConflict,
+    noConflictPct: pct(noConflict),
+  };
 }
 
 export function computeNasaOverall(nasa: NasaTlxScores): number {
@@ -83,6 +189,9 @@ export interface VersionStats {
   };
   favouriteCount: number;
   surveyCount: number;
+  ownGuessBalancedAccuracyPct: number | null;
+  finalBalancedAccuracyPct: number;
+  relianceBreakdown: RelianceBreakdown;
 }
 
 export interface PerCaseStat {
