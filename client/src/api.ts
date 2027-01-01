@@ -86,8 +86,8 @@ export const studyApi = {
     });
   },
 
-  beginSection(token: string): Promise<SessionState> {
-    return apiFetch<SessionState>('/api/study/begin-section', {
+  goBack(token: string): Promise<SessionState> {
+    return apiFetch<SessionState>('/api/study/back', {
       method: 'POST',
       headers: { 'x-session-token': token },
     });
@@ -126,7 +126,7 @@ export const studyApi = {
 
   finish(
     token: string,
-    payload: { ranksByBlock: Record<1 | 2 | 3, 1 | 2 | 3>; favouriteReason?: string }
+    payload: { ranksByVersion: Record<'A' | 'B' | 'C', 1 | 2 | 3>; favouriteReason?: string }
   ): Promise<SessionState> {
     return apiFetch<SessionState>('/api/study/finish', {
       method: 'POST',
@@ -137,8 +137,8 @@ export const studyApi = {
 };
 
 export const adminApi = {
-  getOverview(key: string): Promise<AdminOverview> {
-    return apiFetch<AdminOverview>('/api/admin/overview', {
+  getOverview(key: string, answerMode: 'first' | 'final' = 'first'): Promise<AdminOverview> {
+    return apiFetch<AdminOverview>(`/api/admin/overview?answerMode=${answerMode}`, {
       headers: { 'x-admin-key': key },
     });
   },

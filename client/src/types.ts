@@ -38,6 +38,14 @@ export interface ParticipantCasePayload {
   showWhyPanel: boolean;
   showEvidencePanels: boolean;
   isLowRiskNoAlert?: boolean;
+  layoutKind: LayoutKind;
+  blockNumber: 1 | 2 | 3;
+  caseInBlock: number;
+  totalInBlock: number;
+  isFirstInBlock: boolean;
+  canGoBack: boolean;
+  savedDecision?: 'agree' | 'disagree';
+  savedConfidence?: 1 | 2 | 3 | 4 | 5;
 }
 
 export interface PublicParticipant {
@@ -148,6 +156,7 @@ export interface AdminOverview {
     study: number;
   };
   analytics: {
+    answerMode?: 'first' | 'final';
     totalParticipants: number;
     completedParticipants: number;
     inProgressParticipants: number;
