@@ -6,6 +6,7 @@ import {
   Database,
   Download,
   Eye,
+  EyeOff,
   FileSpreadsheet,
   Lock,
   LogOut,
@@ -57,6 +58,7 @@ export function AdminPage({
 }) {
   const [adminKey, setAdminKey] = useState(getSavedAdminKey());
   const [keyInput, setKeyInput] = useState(getSavedAdminKey());
+  const [showKey, setShowKey] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -228,14 +230,25 @@ export function AdminPage({
               >
                 Admin key
               </label>
-              <input
-                id="admin-key"
-                type="password"
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                placeholder="Enter researcher admin key"
-                className="w-full rounded-md border border-[#cdd8db] bg-white px-3 py-2 text-[14px] text-[#1c2b2d] focus:border-[#0c7c73] focus:outline-none focus:ring-1 focus:ring-[#0c7c73]"
-              />
+              <div className="relative">
+                <input
+                  id="admin-key"
+                  type={showKey ? 'text' : 'password'}
+                  value={keyInput}
+                  onChange={(e) => setKeyInput(e.target.value)}
+                  placeholder="Enter researcher admin key"
+                  className="w-full rounded-md border border-[#cdd8db] bg-white py-2 pl-3 pr-10 text-[14px] text-[#1c2b2d] focus:border-[#0c7c73] focus:outline-none focus:ring-1 focus:ring-[#0c7c73]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKey((prev) => !prev)}
+                  aria-label={showKey ? 'Hide admin key' : 'Show admin key'}
+                  title={showKey ? 'Hide admin key' : 'Show admin key'}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-[#55676b] hover:text-[#0c7c73]"
+                >
+                  {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             {authError && (
