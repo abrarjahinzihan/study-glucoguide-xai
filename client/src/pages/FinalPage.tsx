@@ -45,7 +45,7 @@ export function FinalPage({
           <h1 className="text-2xl font-bold text-[#1c2b2d]">Thank you for participating!</h1>
           <p className="mx-auto mt-3 max-w-[460px] text-[15px] leading-relaxed text-[#4f6165]">
             All of your answers, times, trust ratings, workload ratings, and rankings have been
-            saved under your anonymous participant ID:{' '}
+            saved under your confidential participant ID:{' '}
             <strong className="font-bold text-[#0c7c73]">{participantId}</strong>.
           </p>
           <p className="mx-auto mt-3 max-w-[460px] text-[13.5px] text-[#6d7d81]">
