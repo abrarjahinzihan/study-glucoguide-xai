@@ -145,6 +145,17 @@
   border-color: var(--border-color);
 }
 
+[data-theme='dark'] code {
+  background-color: var(--panel-bg);
+  color: #7ee7dd;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.25rem;
+}
+
+[data-theme] .border-\[\#c5d0d3\] {
+  border-color: var(--border-color);
+}
+
 [data-theme] .bg-\[\#eaf5f4\] {
   background-color: var(--banner-bg);
 }
