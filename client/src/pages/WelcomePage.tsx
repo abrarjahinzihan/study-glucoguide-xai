@@ -44,23 +44,23 @@ export function WelcomePage({
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-lg bg-[#eff4f4] p-4">
             <Clock className="mb-2 h-4 w-4 text-[#0c7c73]" />
-            <div className="text-[13.5px] font-semibold text-[#1c2b2d]">About 15 minutes</div>
+            <div className="text-[13.5px] font-semibold text-[#1c2b2d]">About 20 minutes</div>
             <p className="mt-1 text-[12.5px] text-[#55676b]">
-              3 short practice cases followed by 15 scored cases.
+              About 20 minutes · 15 short cases in 3 parts of 5.
             </p>
           </div>
           <div className="rounded-lg bg-[#eff4f4] p-4">
             <FileCheck2 className="mb-2 h-4 w-4 text-[#0c7c73]" />
             <div className="text-[13.5px] font-semibold text-[#1c2b2d]">3 short check-ins</div>
             <p className="mt-1 text-[12.5px] text-[#55676b]">
-              After each set of 5 cases: 3 trust questions and a brief workload form.
+              After each part of 5 cases: trust questions and a brief workload form.
             </p>
           </div>
           <div className="rounded-lg bg-[#eff4f4] p-4">
             <ShieldCheck className="mb-2 h-4 w-4 text-[#0c7c73]" />
-            <div className="text-[13.5px] font-semibold text-[#1c2b2d]">No names saved</div>
+            <div className="text-[13.5px] font-semibold text-[#1c2b2d]">Confidential study</div>
             <p className="mt-1 text-[12.5px] text-[#55676b]">
-              You receive an anonymous ID (e.g. P05). Your answers are saved automatically.
+              You receive a confidential ID (e.g. P05). Your answers are saved automatically.
             </p>
           </div>
         </div>
@@ -80,11 +80,14 @@ export function WelcomePage({
               <ul className="list-disc space-y-1 pl-5">
                 <li>Participation is voluntary. You may stop at any time without penalty.</li>
                 <li>
-                  We automatically record your anonymous participant number, group, Agree/Disagree
-                  choices, confidence ratings (1–5), time taken per screen, trust and workload
-                  ratings, and your layout rankings.
+                  We automatically record your confidential participant number, group, own guesses,
+                  Agree/Disagree choices, confidence ratings (1–5), time taken per screen, trust and
+                  workload ratings, and your layout rankings.
                 </li>
-                <li>No names, emails, or real patient identifiers are collected or displayed.</li>
+                <li>
+                  You will sign in with Google only so that each person takes part once. Your email
+                  is not stored, and only the researchers can see who took part.
+                </li>
                 <li>
                   This study is for research purposes only and not for clinical patient care.
                 </li>
