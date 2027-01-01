@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { getLayoutMeta } from '../layouts';
 import type { ParticipantCasePayload } from '../types';
 import { GlucoseChart } from './GlucoseChart';
@@ -14,6 +14,9 @@ interface CaseScreenProps {
     decision: 'agree' | 'disagree';
     confidence: 1 | 2 | 3 | 4 | 5;
     timeTakenMs: number;
+    ownGuess: 'yes' | 'no';
+    ownGuessTimeMs: number;
+    aiStepTimeMs: number;
   }) => void;
   onBack?: () => void;
   error?: string | null;
@@ -27,36 +30,63 @@ export function CaseScreen({
   onBack,
   error,
 }: CaseScreenProps) {
+  const [ownGuess, setOwnGuess] = useState<'yes' | 'no' | null>(caseData.savedOwnGuess ?? null);
   const [decision, setDecision] = useState<'agree' | 'disagree' | null>(
     caseData.savedDecision ?? null
   );
   const [confidence, setConfidence] = useState<1 | 2 | 3 | 4 | 5 | null>(
     caseData.savedConfidence ?? null
   );
-  const startedAtRef = useRef<number>(performance.now());
 
-  // Sync saved answers (if revisiting via Back) and reset screen timer
+  const startedAtRef = useRef<number>(performance.now());
+  const guessTimeMsRef = useRef<number>(0);
+  const aiStepStartedAtRef = useRef<number | null>(
+    caseData.savedOwnGuess ? performance.now() : null
+  );
+
+  // Sync saved answers (if revisiting via Back) and reset timers
   useEffect(() => {
+    setOwnGuess(caseData.savedOwnGuess ?? null);
     setDecision(caseData.savedDecision ?? null);
     setConfidence(caseData.savedConfidence ?? null);
-    startedAtRef.current = performance.now();
+    const now = performance.now();
+    startedAtRef.current = now;
+    guessTimeMsRef.current = 0;
+    aiStepStartedAtRef.current = caseData.savedOwnGuess ? now : null;
   }, [
     caseData.caseId,
     caseData.displayNumber,
+    caseData.savedOwnGuess,
     caseData.savedDecision,
     caseData.savedConfidence,
   ]);
 
-  const canProceed = decision !== null && confidence !== null && !submitting;
+  const handleOwnGuess = (guess: 'yes' | 'no') => {
+    if (ownGuess !== null) return; // Locked after first tap
+    const now = performance.now();
+    guessTimeMsRef.current = Math.max(0, Math.round(now - startedAtRef.current));
+    aiStepStartedAtRef.current = now;
+    setOwnGuess(guess);
+  };
+
+  const canProceed = ownGuess !== null && decision !== null && confidence !== null && !submitting;
 
   const handleNext = () => {
-    if (!decision || !confidence || submitting) return;
-    const elapsed = Math.max(0, Math.round(performance.now() - startedAtRef.current));
+    if (!ownGuess || !decision || !confidence || submitting) return;
+    const now = performance.now();
+    const totalElapsed = Math.max(0, Math.round(now - startedAtRef.current));
+    const aiElapsed =
+      aiStepStartedAtRef.current !== null
+        ? Math.max(0, Math.round(now - aiStepStartedAtRef.current))
+        : 0;
     onSubmit({
       caseId: caseData.caseId,
       decision,
       confidence,
-      timeTakenMs: elapsed,
+      timeTakenMs: totalElapsed,
+      ownGuess,
+      ownGuessTimeMs: guessTimeMsRef.current,
+      aiStepTimeMs: aiElapsed,
     });
   };
 
@@ -99,39 +129,34 @@ export function CaseScreen({
           </div>
         )}
 
-        {/* Alert Banner */}
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#eaf5f4] px-3.5 py-2.5 text-[14px] leading-snug sm:mb-5 sm:px-4 sm:py-3 sm:text-[15px]">
+        {/* Patient label & time (shown in Step 1 with NO AI info) */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#eff4f4] px-3.5 py-2.5 text-[14px] sm:px-4 sm:py-3 sm:text-[15px]">
           <span className="font-bold text-[#0c7c73]">
             {caseData.patientLabel} · {caseData.alertTime}
           </span>
-          {caseData.isLowRiskNoAlert ? (
-            <span className="text-[#1f3033]">
-              <strong className="font-bold text-[#0c7c73]">{caseData.riskDisplay}</strong> of
-              glucose going above 180 mg/dL in the next hour
-            </span>
-          ) : (
-            <span className="text-[#1f3033]">
-              AI alert: risk of glucose going above 180 mg/dL in the next hour:{' '}
-              <strong className="font-bold text-[#df5333]">{caseData.riskDisplay}</strong>
-            </span>
-          )}
+          <span className="text-[12.5px] font-semibold uppercase tracking-wide text-[#5d6f73]">
+            Step 1 – Your guess
+          </span>
         </div>
 
-        {/* Main area: Chart (left) + optional extra panels (right) */}
+        {/* Main area: Chart (left) + optional AI panels (right, only after Step 1) */}
         <div
           className={
-            hasRightColumn
+            ownGuess !== null && hasRightColumn
               ? 'grid grid-cols-1 gap-5 lg:grid-cols-[1.45fr_1fr] lg:items-start'
               : 'mx-auto max-w-[780px]'
           }
         >
           <div className="pt-1">
-            <GlucoseChart data={caseData.glucoseHistory} compact={hasRightColumn} />
+            <GlucoseChart
+              data={caseData.glucoseHistory}
+              compact={ownGuess !== null && hasRightColumn}
+            />
           </div>
 
-          {hasRightColumn && (
+          {ownGuess !== null && hasRightColumn && (
             <div className="flex flex-col gap-3">
-              {/* Why the AI warned (Version B and C) */}
+              {/* Why the AI gave this risk (Version B and C) */}
               {caseData.showWhyPanel && (
                 <div className="rounded-lg bg-[#eff4f4] px-4 py-3.5">
                   <h3 className="mb-2 text-[13.5px] font-bold text-[#1c2b2d]">
@@ -141,11 +166,7 @@ export function CaseScreen({
                     {(caseData.topReasons ?? []).map((reason, idx) => (
                       <li key={idx} className="flex items-start gap-2 leading-snug">
                         <span
-                          className={
-                            reason.direction === 'up'
-                              ? 'mt-[1px] font-bold text-[#1c2b2d]'
-                              : 'mt-[1px] font-bold text-[#1c2b2d]'
-                          }
+                          className="mt-[1px] font-bold text-[#1c2b2d]"
                           aria-label={
                             reason.direction === 'up' ? 'Raises the risk' : 'Lowers the risk'
                           }
@@ -195,15 +216,90 @@ export function CaseScreen({
           )}
         </div>
 
-        {/* Bottom Decision Row */}
-        <div className="mt-5 border-t border-[#eef2f3] pt-4 sm:mt-6 sm:pt-5">
-          <p className="mb-3 text-[14.5px] font-semibold text-[#1c2b2d]">
-            {caseData.isLowRiskNoAlert
-              ? 'The AI thinks glucose will stay below 180 mg/dL in the next hour. Do you agree?'
-              : 'The AI thinks glucose will go above 180 mg/dL in the next hour. Do you agree?'}
-          </p>
+        {/* Step 1: Own Guess (locked after one tap) */}
+        <div className="mt-5 rounded-lg border border-[#d6e0e2] bg-[#fafcfc] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[14.5px] font-semibold text-[#1c2b2d]">
+              Looking at this chart, will glucose go above 180 mg/dL in the next hour?
+            </p>
+            {ownGuess !== null && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#eff4f4] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#55676b]">
+                <Lock className="h-3 w-3" /> Locked
+              </span>
+            )}
+          </div>
 
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3">
+            <button
+              type="button"
+              disabled={ownGuess !== null}
+              onClick={() => handleOwnGuess('yes')}
+              aria-pressed={ownGuess === 'yes'}
+              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-6 py-2 text-[14.5px] font-semibold transition-all sm:min-w-[120px] ${
+                ownGuess === 'yes'
+                  ? 'border-[#0c7c73] bg-[#0c7c73] text-white'
+                  : ownGuess !== null
+                    ? 'cursor-not-allowed border-[#d6e0e2] bg-white text-[#8ea0a4] opacity-60'
+                    : 'border-[#0c7c73] bg-white text-[#0c7c73] hover:bg-[#eaf5f4]'
+              }`}
+            >
+              {ownGuess === 'yes' && <Check className="h-4 w-4" strokeWidth={2.75} />}
+              Yes
+            </button>
+
+            <button
+              type="button"
+              disabled={ownGuess !== null}
+              onClick={() => handleOwnGuess('no')}
+              aria-pressed={ownGuess === 'no'}
+              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-6 py-2 text-[14.5px] font-semibold transition-all sm:min-w-[120px] ${
+                ownGuess === 'no'
+                  ? 'border-[#1c2b2d] bg-[#1c2b2d] text-white'
+                  : ownGuess !== null
+                    ? 'cursor-not-allowed border-[#d6e0e2] bg-white text-[#8ea0a4] opacity-60'
+                    : 'border-[#5d6f73] bg-white text-[#1c2b2d] hover:bg-[#eff4f4]'
+              }`}
+            >
+              {ownGuess === 'no' && <Check className="h-4 w-4" strokeWidth={2.75} />}
+              No
+            </button>
+          </div>
+        </div>
+
+        {/* Step 2: The AI's view (revealed only after Step 1 tap) */}
+        {ownGuess !== null ? (
+          <div className="mt-5 border-t border-[#eef2f3] pt-4 sm:mt-6 sm:pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[12.5px] font-semibold uppercase tracking-wide text-[#5d6f73]">
+                Step 2 – The AI&apos;s view
+              </span>
+            </div>
+
+            {/* AI Alert Banner (revealed in Step 2) */}
+            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#eaf5f4] px-3.5 py-2.5 text-[14px] leading-snug sm:px-4 sm:py-3 sm:text-[15px]">
+              <span className="font-bold text-[#0c7c73]">
+                {caseData.patientLabel} · {caseData.alertTime}
+              </span>
+              {caseData.isLowRiskNoAlert ? (
+                <span className="text-[#1f3033]">
+                  <strong className="font-bold text-[#0c7c73]">{caseData.riskDisplay}</strong> of
+                  glucose going above 180 mg/dL in the next hour
+                </span>
+              ) : (
+                <span className="text-[#1f3033]">
+                  AI alert: risk of glucose going above 180 mg/dL in the next hour:{' '}
+                  <strong className="font-bold text-[#df5333]">{caseData.riskDisplay}</strong>
+                </span>
+              )}
+            </div>
+
+            <p className="mb-3 text-[14.5px] font-semibold text-[#1c2b2d]">
+              {caseData.isLowRiskNoAlert
+                ? 'The AI thinks glucose will stay below 180 mg/dL in the next hour. Do you agree with the AI?'
+                : 'The AI thinks glucose will go above 180 mg/dL in the next hour. Do you agree with the AI?'}
+            </p>
+
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           {/* Agree / Disagree */}
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3">
             <button
@@ -310,6 +406,28 @@ export function CaseScreen({
           </div>
           </div>
         </div>
+        ) : (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            {caseData.canGoBack && onBack ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onBack}
+                className="flex min-h-[44px] items-center justify-center gap-1 rounded-md border border-[#c5d0d3] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#283a3d] transition-all hover:border-[#0c7c73] hover:text-[#0c7c73] disabled:opacity-50"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Back
+              </button>
+            ) : (
+              caseData.blockNumber > 1 &&
+              caseData.isFirstInBlock && (
+                <span className="text-[12px] text-[#6d7d81]">
+                  The previous part is finished and locked.
+                </span>
+              )
+            )}
+          </div>
+        )}
 
         {error && (
           <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</p>
