@@ -261,11 +261,16 @@ export function BlockSurveyPage({
         )}
 
         <div className="mt-7 flex flex-col gap-3 border-t border-[#eef2f3] pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-[12.5px] italic text-[#6d7d81]">
-            {allComplete
-              ? 'Answers are saved automatically when you continue.'
-              : 'Please answer all questions to continue.'}
-          </span>
+          <div className="space-y-0.5 text-[12.5px] text-[#6d7d81]">
+            <p className="font-semibold text-[#1c2b2d]">
+              After you continue, you cannot change answers in this part.
+            </p>
+            <p className="italic">
+              {allComplete
+                ? 'Answers are saved automatically when you continue.'
+                : 'Please answer all questions to continue.'}
+            </p>
+          </div>
           <button
             type="submit"
             disabled={!canSubmit}
@@ -279,7 +284,7 @@ export function BlockSurveyPage({
               ? 'Saving…'
               : blockNumber === 3
                 ? 'Continue to final question'
-                : `Continue to section ${blockNumber + 1}`}
+                : `Continue to part ${blockNumber + 1}`}
             {!submitting && <ChevronRight className="h-4 w-4" />}
           </button>
         </div>
