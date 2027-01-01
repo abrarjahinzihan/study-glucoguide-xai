@@ -161,6 +161,23 @@ export function AdminPage({
     }
   };
 
+  const handleResetSignIn = async (participantId: string) => {
+    if (
+      !window.confirm(
+        `Reset Google sign-in for ${participantId}? This deletes their stored sign-in key so that Google account can re-test.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await adminApi.resetParticipantSignIn(adminKey, participantId);
+      showToast(`Reset sign-in for ${participantId}`);
+      await loadData(adminKey);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not reset sign-in');
+    }
+  };
+
   const handleDeleteParticipant = async (participantId: string) => {
     if (!window.confirm(`Delete participant ${participantId} and all their saved responses?`)) {
       return;
@@ -639,6 +656,99 @@ export function AdminPage({
               </div>
             </div>
 
+            {/* Own Guess & AI Reliance Breakdown */}
+            <div className="rounded-xl border border-[#dce4e6] bg-white p-5">
+              <h2 className="text-[16px] font-bold text-[#1c2b2d]">
+                Own guess vs. AI reliance (first answer)
+              </h2>
+              <p className="mt-1 text-[13px] text-[#6d7d81]">
+                Compares each participant&apos;s locked Step 1 guess against the AI&apos;s view and
+                final balanced accuracy.
+              </p>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-[880px] border-collapse text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#e0e8ea] text-[11.5px] uppercase tracking-wide text-[#6d7d81]">
+                      <th className="py-2 pr-3">Layout</th>
+                      <th className="py-2 pr-3">Own-guess bal. acc.</th>
+                      <th className="py-2 pr-3">Final bal. acc.</th>
+                      <th className="py-2 pr-3">AI corrected me</th>
+                      <th className="py-2 pr-3">AI misled me</th>
+                      <th className="py-2 pr-3">Resisted wrong AI</th>
+                      <th className="py-2">Ignored good advice</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overview.analytics.versionStats.map((vs) => {
+                      const label =
+                        vs.version === 'A'
+                          ? '■ BLUE (A)'
+                          : vs.version === 'B'
+                            ? '▲ GREEN (B)'
+                            : '◆ PURPLE (C)';
+                      const rb = vs.relianceBreakdown;
+                      const fmt = (pct: number | null, count: number) =>
+                        pct !== null ? `${pct}% (${count})` : '—';
+                      return (
+                        <tr key={vs.version} className="border-b border-[#eef2f3]">
+                          <td className="py-2.5 pr-3 font-bold text-[#0c7c73]">{label}</td>
+                          <td className="py-2.5 pr-3">
+                            {vs.ownGuessBalancedAccuracyPct !== null
+                              ? `${vs.ownGuessBalancedAccuracyPct}%`
+                              : '—'}
+                          </td>
+                          <td className="py-2.5 pr-3 font-semibold text-[#1c2b2d]">
+                            {vs.responsesCount > 0 ? `${vs.finalBalancedAccuracyPct}%` : '—'}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            {fmt(rb.aiCorrectedMePct, rb.aiCorrectedMe)}
+                          </td>
+                          <td className="py-2.5 pr-3">{fmt(rb.aiMisledMePct, rb.aiMisledMe)}</td>
+                          <td className="py-2.5 pr-3">
+                            {fmt(rb.resistedWrongAiPct, rb.resistedWrongAi)}
+                          </td>
+                          <td className="py-2.5">
+                            {fmt(rb.ignoredGoodAdvicePct, rb.ignoredGoodAdvice)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {(() => {
+                      const ov = overview.analytics;
+                      const rb = ov.overallRelianceBreakdown;
+                      const fmt = (pct: number | null, count: number) =>
+                        pct !== null ? `${pct}% (${count})` : '—';
+                      return (
+                        <tr className="bg-[#fafcfc] font-semibold">
+                          <td className="py-2.5 pr-3 text-[#1c2b2d]">Overall</td>
+                          <td className="py-2.5 pr-3">
+                            {ov.overallOwnGuessBalancedAccuracyPct !== null
+                              ? `${ov.overallOwnGuessBalancedAccuracyPct}%`
+                              : '—'}
+                          </td>
+                          <td className="py-2.5 pr-3 text-[#0c7c73]">
+                            {ov.totalStudyResponses > 0
+                              ? `${ov.overallFinalBalancedAccuracyPct}%`
+                              : '—'}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            {fmt(rb.aiCorrectedMePct, rb.aiCorrectedMe)}
+                          </td>
+                          <td className="py-2.5 pr-3">{fmt(rb.aiMisledMePct, rb.aiMisledMe)}</td>
+                          <td className="py-2.5 pr-3">
+                            {fmt(rb.resistedWrongAiPct, rb.resistedWrongAi)}
+                          </td>
+                          <td className="py-2.5">
+                            {fmt(rb.ignoredGoodAdvicePct, rb.ignoredGoodAdvice)}
+                          </td>
+                        </tr>
+                      );
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             {/* Results by Case Type */}
             <div className="rounded-xl border border-[#dce4e6] bg-white p-5">
               <h2 className="text-[16px] font-bold text-[#1c2b2d]">Results by case type</h2>
@@ -803,6 +913,7 @@ export function AdminPage({
                     <tr className="border-b border-[#e0e8ea] text-[12px] uppercase tracking-wide text-[#6d7d81]">
                       <th className="py-2.5 pr-3">ID</th>
                       <th className="py-2.5 pr-3">Type</th>
+                      <th className="py-2.5 pr-3">Signed in</th>
                       <th className="py-2.5 pr-3">Group</th>
                       <th className="py-2.5 pr-3">Role</th>
                       <th className="py-2.5 pr-3">Progress</th>
@@ -836,6 +947,15 @@ export function AdminPage({
                               <option value="Pilot">Pilot</option>
                               <option value="Test">Test</option>
                             </select>
+                          </td>
+                          <td className="py-3 pr-3">
+                            {p.signedIn ? (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                yes
+                              </span>
+                            ) : (
+                              <span className="text-[12px] text-[#6d7d81]">no</span>
+                            )}
                           </td>
                           <td className="py-3 pr-3">Group {p.group}</td>
                           <td className="py-3 pr-3 text-[#47595d]">
@@ -880,6 +1000,15 @@ export function AdminPage({
                           </td>
                           <td className="py-3 text-right">
                             <div className="inline-flex items-center gap-2">
+                              {p.signedIn && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleResetSignIn(p.participantId)}
+                                  className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[11.5px] font-semibold text-amber-800 hover:bg-amber-100"
+                                >
+                                  Reset sign-in
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => void handleInspectParticipant(p.participantId)}
