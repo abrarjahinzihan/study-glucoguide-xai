@@ -44,7 +44,8 @@ adminRouter.use(requireAdmin);
  * GET /api/admin/overview
  * Summary metrics, per-version accuracy/trust/NASA-TLX, participant list, and storage mode.
  */
-adminRouter.get('/overview', async (_req: Request, res: Response) => {
+adminRouter.get('/overview', async (req: Request, res: Response) => {
+  const answerMode = req.query.answerMode === 'final' ? 'final' : 'first';
   const [participants, cases, responses, surveys] = await Promise.all([
     store.getAllParticipants(),
     store.getCases(),
@@ -52,13 +53,13 @@ adminRouter.get('/overview', async (_req: Request, res: Response) => {
     store.getSurveys(),
   ]);
 
-  const analytics = buildAnalytics(participants, cases, responses, surveys);
+  const analytics = buildAnalytics(participants, cases, responses, surveys, answerMode);
   const caseMap = new Map(cases.map((c) => [c.caseId, c]));
 
   const participantSummaries = participants.map((p) => {
     const pStudyResponses = responses.filter((r) => r.participantId === p.participantId && !r.isPractice);
     const pSurveys = surveys.filter((s) => s.participantId === p.participantId);
-    const acc = computeBalancedAccuracy(pStudyResponses, caseMap);
+    const acc = computeBalancedAccuracy(pStudyResponses, caseMap, answerMode);
     return {
       participantId: p.participantId,
       group: p.group,
