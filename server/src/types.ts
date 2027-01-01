@@ -77,6 +77,7 @@ export interface ParticipantCasePayload {
   totalInBlock: number; // 5
   isFirstInBlock: boolean;
   canGoBack: boolean;
+  savedOwnGuess?: 'yes' | 'no';
   savedDecision?: 'agree' | 'disagree';
   savedConfidence?: 1 | 2 | 3 | 4 | 5;
   showWhyPanel: boolean;
@@ -89,6 +90,7 @@ export type LayoutKind = 'alert_only' | 'alert_why' | 'alert_why_evidence';
 
 export type StudyStage =
   | 'consent'
+  | 'signin'
   | 'about'
   | 'practice_intro'
   | 'practice'
@@ -110,6 +112,8 @@ export interface Participant {
   participantId: string; // e.g. "P05"
   participantNum: number; // e.g. 5
   sessionToken: string; // opaque token stored in browser to resume safely
+  /** HMAC-SHA256(googleSub, PARTICIPANT_HASH_SECRET) — never store email/name/photo */
+  participantKey?: string;
   group: GroupNumber;
   participantType: ParticipantType;
   consentedAt: string;
@@ -131,6 +135,13 @@ export interface Participant {
   completedAt?: string;
 }
 
+export type RelianceLabel =
+  | 'AI corrected me'
+  | 'AI misled me'
+  | 'ignored good advice'
+  | 'resisted wrong AI'
+  | 'no conflict';
+
 export interface CaseResponse {
   id: string;
   participantId: string;
@@ -140,6 +151,11 @@ export interface CaseResponse {
   caseNumber: number; // 1..3 for practice, 1..15 for study
   blockNumber: 1 | 2 | 3 | null; // null for practice
   version: Version;
+  ownGuess?: 'yes' | 'no';
+  ownGuessCorrect?: boolean;
+  ownGuessTimeMs?: number;
+  aiStepTimeMs?: number;
+  reliance?: RelianceLabel;
   decision: 'agree' | 'disagree';
   confidence: 1 | 2 | 3 | 4 | 5;
   firstDecision: 'agree' | 'disagree';
