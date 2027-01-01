@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { StudyHeader } from '../components/StudyHeader';
 
 interface AboutYouPageProps {
@@ -15,7 +15,6 @@ interface AboutYouPageProps {
     yearOfTraining: string;
     glucoseReadFrequency: string;
   }) => void;
-  onBack?: () => void;
   error?: string | null;
 }
 
@@ -51,7 +50,6 @@ export function AboutYouPage({
   initialAbout,
   submitting,
   onSubmit,
-  onBack,
   error,
 }: AboutYouPageProps) {
   const [role, setRole] = useState(initialAbout?.role ?? '');
@@ -153,21 +151,7 @@ export function AboutYouPage({
           <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</p>
         )}
 
-        <div className="mt-7 flex flex-col-reverse gap-3 border-t border-[#eef2f3] pt-5 sm:flex-row sm:items-center sm:justify-between">
-          {onBack ? (
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={onBack}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-[#c5d0d3] bg-white px-5 py-2.5 text-[14px] font-semibold text-[#283a3d] transition-all hover:border-[#0c7c73] hover:text-[#0c7c73] disabled:opacity-50 sm:w-auto"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Back
-            </button>
-          ) : (
-            <div />
-          )}
-
+        <div className="mt-7 flex items-center justify-end border-t border-[#eef2f3] pt-5">
           <button
             type="submit"
             disabled={!canSubmit}
