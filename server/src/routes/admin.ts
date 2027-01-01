@@ -11,10 +11,14 @@ import {
   buildSurveysCsv,
   computeBalancedAccuracy,
   computeNasaOverall,
+  computeParticipantQuality,
   computeTrustAverage,
+  filterParticipantsByType,
   isDecisionCorrect,
   isNearMiss,
+  type ParticipantFilter,
 } from '../services/scoring';
+import type { ParticipantType } from '../types';
 
 export const adminRouter = Router();
 
@@ -46,6 +50,10 @@ adminRouter.use(requireAdmin);
  */
 adminRouter.get('/overview', async (req: Request, res: Response) => {
   const answerMode = req.query.answerMode === 'final' ? 'final' : 'first';
+  const filterRaw = String(req.query.participantFilter || 'real');
+  const participantFilter: ParticipantFilter =
+    filterRaw === 'real_pilot' || filterRaw === 'all' ? filterRaw : 'real';
+
   const [participants, cases, responses, surveys] = await Promise.all([
     store.getAllParticipants(),
     store.getCases(),
@@ -53,15 +61,24 @@ adminRouter.get('/overview', async (req: Request, res: Response) => {
     store.getSurveys(),
   ]);
 
-  const analytics = buildAnalytics(participants, cases, responses, surveys, answerMode);
+  const filteredParticipants = filterParticipantsByType(participants, participantFilter);
+  const analytics = buildAnalytics(
+    filteredParticipants,
+    cases,
+    responses,
+    surveys,
+    answerMode
+  );
   const caseMap = new Map(cases.map((c) => [c.caseId, c]));
 
   const participantSummaries = participants.map((p) => {
     const pStudyResponses = responses.filter((r) => r.participantId === p.participantId && !r.isPractice);
     const pSurveys = surveys.filter((s) => s.participantId === p.participantId);
     const acc = computeBalancedAccuracy(pStudyResponses, caseMap, answerMode);
+    const quality = computeParticipantQuality(p, pStudyResponses, answerMode);
     return {
       participantId: p.participantId,
+      participantType: quality.participantType,
       group: p.group,
       stage: p.stage,
       about: p.about,
@@ -71,6 +88,7 @@ adminRouter.get('/overview', async (req: Request, res: Response) => {
       surveysCompleted: pSurveys.length,
       favouriteVersion: p.favouriteVersion ?? null,
       favouriteReason: p.favouriteReason ?? '',
+      quality,
       startedAt: p.startedAt,
       completedAt: p.completedAt ?? null,
     };
@@ -78,6 +96,7 @@ adminRouter.get('/overview', async (req: Request, res: Response) => {
 
   res.json({
     storageMode: getStorageMode(),
+    participantFilter,
     caseCounts: {
       total: cases.length,
       practice: cases.filter((c) => c.isPractice).length,
@@ -86,6 +105,24 @@ adminRouter.get('/overview', async (req: Request, res: Response) => {
     analytics,
     participants: participantSummaries,
   });
+});
+
+/**
+ * PATCH /api/admin/participants/:id/type
+ * Update a participant's type ('Real' | 'Pilot' | 'Test').
+ */
+adminRouter.patch('/participants/:id/type', async (req: Request, res: Response) => {
+  const nextType = req.body?.participantType as ParticipantType;
+  if (nextType !== 'Real' && nextType !== 'Pilot' && nextType !== 'Test') {
+    res.status(400).json({ error: 'participantType must be Real, Pilot, or Test.' });
+    return;
+  }
+  const updated = await store.updateParticipant(req.params.id, { participantType: nextType });
+  if (!updated) {
+    res.status(404).json({ error: 'Participant not found.' });
+    return;
+  }
+  res.json({ ok: true, participantId: updated.participantId, participantType: updated.participantType });
 });
 
 /**
