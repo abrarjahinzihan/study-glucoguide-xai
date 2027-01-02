@@ -155,6 +155,8 @@ export const studyApi = {
       confidence: 1 | 2 | 3 | 4 | 5;
       timeTakenMs: number;
       ownGuess?: 'yes' | 'no';
+      ownConfidence?: 1 | 2 | 3 | 4 | 5;
+      ownGuessChanges?: number;
       ownGuessTimeMs?: number;
       aiStepTimeMs?: number;
     }
@@ -172,6 +174,7 @@ export const studyApi = {
       trust: TrustScores;
       nasaTlx: NasaTlxScores;
       timeTakenMs: number;
+      attentionAnswer?: number;
     }
   ): Promise<SessionState> {
     return apiFetch<SessionState>('/api/study/survey', {
@@ -183,7 +186,11 @@ export const studyApi = {
 
   finish(
     token: string,
-    payload: { ranksByVersion: Record<'A' | 'B' | 'C', 1 | 2 | 3>; favouriteReason?: string }
+    payload: {
+      ranksByVersion: Record<'A' | 'B' | 'C', 1 | 2 | 3>;
+      favouriteReason?: string;
+      purpleMostHelpful?: string;
+    }
   ): Promise<SessionState> {
     return apiFetch<SessionState>('/api/study/finish', {
       method: 'POST',
