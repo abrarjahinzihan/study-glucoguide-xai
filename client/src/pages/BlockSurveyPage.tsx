@@ -11,6 +11,7 @@ interface BlockSurveyPageProps {
     trust: TrustScores;
     nasaTlx: NasaTlxScores;
     timeTakenMs: number;
+    attentionAnswer?: number;
   }) => void;
   onBack?: () => void;
   error?: string | null;
@@ -103,11 +104,13 @@ export function BlockSurveyPage({
 }: BlockSurveyPageProps) {
   const [trust, setTrust] = useState<Partial<TrustScores>>({});
   const [nasaTlx, setNasaTlx] = useState<Partial<NasaTlxScores>>({});
+  const [attentionAnswer, setAttentionAnswer] = useState<number | null>(null);
   const startedAtRef = useRef<number>(performance.now());
 
   useEffect(() => {
     setTrust({});
     setNasaTlx({});
+    setAttentionAnswer(null);
     startedAtRef.current = performance.now();
   }, [blockNumber]);
 
@@ -129,7 +132,8 @@ export function BlockSurveyPage({
     nasaTlx.effort !== undefined &&
     nasaTlx.frustration !== undefined;
 
-  const allComplete = trustComplete && tlxComplete;
+  const attentionComplete = blockNumber !== 1 || attentionAnswer !== null;
+  const allComplete = trustComplete && tlxComplete && attentionComplete;
   const canSubmit = allComplete && !submitting;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -139,6 +143,7 @@ export function BlockSurveyPage({
       trust: trust as TrustScores,
       nasaTlx: nasaTlx as NasaTlxScores,
       timeTakenMs: Math.max(0, Math.round(performance.now() - startedAtRef.current)),
+      ...(blockNumber === 1 && attentionAnswer !== null ? { attentionAnswer } : {}),
     });
   };
 
@@ -257,6 +262,35 @@ export function BlockSurveyPage({
             })}
           </div>
         </section>
+
+        {blockNumber === 1 && (
+          <section className="mt-8 rounded-lg border border-[#dce4e6] bg-[#eff4f4] p-4">
+            <h2 className="text-[14.5px] font-bold text-[#1c2b2d]">Quick check</h2>
+            <p className="mt-1 text-[14px] text-[#1c2b2d]">
+              On every case chart, what does the red line show?
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2.5">
+              {[100, 180, 250].map((val) => {
+                const selected = attentionAnswer === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setAttentionAnswer(val)}
+                    className={`min-h-[40px] rounded-md border px-4 py-2 text-[14px] font-semibold transition-all ${
+                      selected
+                        ? 'border-[#0c7c73] bg-[#0c7c73] text-white'
+                        : 'border-[#7c8e92] bg-white text-[#283a3d] hover:border-[#0c7c73]'
+                    }`}
+                  >
+                    {val} mg/dL
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {error && (
           <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</p>
