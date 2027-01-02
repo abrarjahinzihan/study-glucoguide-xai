@@ -642,7 +642,7 @@ studyRouter.post('/survey', async (req: Request, res: Response) => {
     return;
   }
 
-  const { trust, nasaTlx, timeTakenMs } = req.body ?? {};
+  const { trust, nasaTlx, timeTakenMs, attentionAnswer } = req.body ?? {};
   const validTrust = (v: unknown) => {
     if (v === null || v === undefined || v === '') return false;
     const n = Number(v);
@@ -682,6 +682,20 @@ studyRouter.post('/survey', async (req: Request, res: Response) => {
   const block = p.currentSurveyBlock;
   const version = getVersionForBlock(p.group, block);
 
+  // Attention check required on the check-in page after Part 1 (do not reveal the right answer)
+  let attentionPatch: Partial<Participant> = {};
+  if (block === 1) {
+    const ans = Number(attentionAnswer);
+    if (ans !== 100 && ans !== 180 && ans !== 250) {
+      res.status(400).json({ error: 'Please answer all questions to continue.' });
+      return;
+    }
+    attentionPatch = {
+      attentionAnswer: ans,
+      attentionPassed: ans === 180,
+    };
+  }
+
   const survey: BlockSurvey = {
     id: `${p.participantId}-block-${block}`,
     participantId: p.participantId,
@@ -712,7 +726,12 @@ studyRouter.post('/survey', async (req: Request, res: Response) => {
   const nextPatch: Partial<Participant> =
     block === 3
       ? { stage: 'final', currentSurveyBlock: null }
-      : { stage: 'cases', currentSurveyBlock: null, caseNumber: block * CASES_PER_BLOCK + 1 };
+      : {
+          stage: 'cases',
+          currentSurveyBlock: null,
+          caseNumber: block * CASES_PER_BLOCK + 1,
+          ...attentionPatch,
+        };
 
   const updated = await store.updateParticipant(p.participantId, nextPatch);
   const state = await buildSessionState(updated!);
@@ -787,6 +806,16 @@ studyRouter.post('/finish', async (req: Request, res: Response) => {
       ? req.body.favouriteReason.trim().slice(0, 1000)
       : undefined;
 
+  const allowedPurple = new Set([
+    'Usual days',
+    'Track record',
+    'What the data cannot tell',
+    'None of them',
+  ]);
+  const purpleRaw =
+    typeof req.body?.purpleMostHelpful === 'string' ? req.body.purpleMostHelpful.trim() : '';
+  const purpleMostHelpful = allowedPurple.has(purpleRaw) ? purpleRaw : undefined;
+
   const favouriteVersion = getVersionForBlock(p.group, favouriteBlock);
   const updated = await store.updateParticipant(p.participantId, {
     favouriteBlock,
@@ -795,6 +824,7 @@ studyRouter.post('/finish', async (req: Request, res: Response) => {
     rankA,
     rankB,
     rankC,
+    purpleMostHelpful,
     stage: 'done',
     completedAt: new Date().toISOString(),
   });
