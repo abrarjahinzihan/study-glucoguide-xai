@@ -95,9 +95,17 @@ adminRouter.get('/overview', async (req: Request, res: Response) => {
     };
   });
 
+  const realByGroup: Record<1 | 2 | 3, number> = { 1: 0, 2: 0, 3: 0 };
+  for (const p of participants) {
+    if (!p.participantType || p.participantType === 'Real') {
+      realByGroup[p.group] += 1;
+    }
+  }
+
   res.json({
     storageMode: getStorageMode(),
     participantFilter,
+    realByGroup,
     caseCounts: {
       total: cases.length,
       practice: cases.filter((c) => c.isPractice).length,
@@ -269,8 +277,12 @@ adminRouter.post('/reset-seed', async (_req: Request, res: Response) => {
  * GET /api/admin/export/responses.csv
  */
 adminRouter.get('/export/responses.csv', async (_req: Request, res: Response) => {
-  const [cases, responses] = await Promise.all([store.getCases(), store.getResponses()]);
-  const csv = buildResponsesCsv(cases, responses);
+  const [participants, cases, responses] = await Promise.all([
+    store.getAllParticipants(),
+    store.getCases(),
+    store.getResponses(),
+  ]);
+  const csv = buildResponsesCsv(cases, responses, participants);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="glucoguide-responses.csv"');
   res.send(csv);
