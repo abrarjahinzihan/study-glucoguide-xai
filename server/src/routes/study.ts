@@ -73,6 +73,8 @@ function toParticipantCasePayload(
     blockNumber?: 1 | 2 | 3;
     caseInBlock?: number;
     savedOwnGuess?: 'yes' | 'no';
+    savedOwnConfidence?: 1 | 2 | 3 | 4 | 5;
+    savedOwnGuessChanges?: number;
     savedDecision?: 'agree' | 'disagree';
     savedConfidence?: 1 | 2 | 3 | 4 | 5;
   }
@@ -103,6 +105,8 @@ function toParticipantCasePayload(
     isFirstInBlock: caseInBlock === 1,
     canGoBack: !item.isPractice && (caseInBlock > 1 || blockNumber === 1),
     savedOwnGuess: options?.savedOwnGuess,
+    savedOwnConfidence: options?.savedOwnConfidence,
+    savedOwnGuessChanges: options?.savedOwnGuessChanges,
     savedDecision: options?.savedDecision,
     savedConfidence: options?.savedConfidence,
     showWhyPanel,
@@ -189,6 +193,8 @@ async function buildSessionState(p: Participant) {
         blockNumber: block,
         caseInBlock,
         savedOwnGuess: existing?.ownGuess,
+        savedOwnConfidence: existing?.ownConfidence,
+        savedOwnGuessChanges: existing?.ownGuessChanges,
         savedDecision: existing ? existing.finalDecision ?? existing.decision : undefined,
         savedConfidence: existing ? existing.finalConfidence ?? existing.confidence : undefined,
       });
@@ -287,7 +293,8 @@ studyRouter.post('/google-signin', async (req: Request, res: Response) => {
 
     const num = await store.getNextParticipantNumber();
     const participantId = `P${String(num).padStart(2, '0')}`;
-    const group = (((num - 1) % 3) + 1) as GroupNumber;
+    const realCount = await store.getRealParticipantCount();
+    const group = ((realCount % 3) + 1) as GroupNumber;
     const now = new Date().toISOString();
     const sessionToken = crypto.randomBytes(24).toString('hex');
     const studyCases = await store.getCases({ isPractice: false });
@@ -326,7 +333,8 @@ studyRouter.post('/start', async (req: Request, res: Response) => {
   try {
     const num = await store.getNextParticipantNumber();
     const participantId = `P${String(num).padStart(2, '0')}`;
-    const group = (((num - 1) % 3) + 1) as GroupNumber;
+    const realCount = await store.getRealParticipantCount();
+    const group = ((realCount % 3) + 1) as GroupNumber;
     const now = new Date().toISOString();
     const sessionToken = crypto.randomBytes(24).toString('hex');
     const participantType = req.body?.isTest === true ? 'Test' : 'Real';
