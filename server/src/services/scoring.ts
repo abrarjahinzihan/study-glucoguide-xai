@@ -634,11 +634,27 @@ function toCsv(headers: string[], rows: unknown[][]): string {
   return lines.join('\r\n');
 }
 
-export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]): string {
+export function buildResponsesCsv(
+  cases: CaseItem[],
+  responses: CaseResponse[],
+  participants: Participant[] = []
+): string {
   const caseMap = new Map(cases.map((c) => [c.caseId, c]));
+  const participantMap = new Map(participants.map((p) => [p.participantId, p]));
+  const qualityMap = new Map<string, ParticipantQuality>();
+  for (const p of participants) {
+    const pStudy = responses.filter((r) => r.participantId === p.participantId && !r.isPractice);
+    qualityMap.set(p.participantId, computeParticipantQuality(p, pStudy, 'first'));
+  }
+
   const headers = [
     'participantId',
     'group',
+    'attentionPassed',
+    'purpleMostHelpful',
+    'flag_failed_attention',
+    'flag_very_fast',
+    'flag_same_answer',
     'isPractice',
     'caseNumber',
     'blockNumber',
@@ -650,6 +666,8 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
     'decision',
     'confidence',
     'ownGuess',
+    'ownConfidence',
+    'ownGuessChanges',
     'ownGuessCorrect',
     'ownGuessTimeMs',
     'aiStepTimeMs',
@@ -670,6 +688,8 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
 
   const rows = responses.map((r) => {
     const c = caseMap.get(r.caseId);
+    const p = participantMap.get(r.participantId);
+    const q = qualityMap.get(r.participantId);
     const maxFuture = c?.maxFutureGlucose ?? '';
     const nearMiss = c ? isNearMiss(c.maxFutureGlucose) : '';
     const firstDec = r.firstDecision ?? r.decision;
@@ -680,6 +700,11 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
     return [
       r.participantId,
       r.group,
+      p?.attentionPassed ?? '',
+      p?.purpleMostHelpful ?? '',
+      q?.flagFailedAttention ?? '',
+      q?.flagVeryFast ?? '',
+      q?.flagSameAnswer ?? '',
       r.isPractice,
       r.caseNumber,
       r.blockNumber ?? '',
@@ -691,6 +716,8 @@ export function buildResponsesCsv(cases: CaseItem[], responses: CaseResponse[]):
       firstDec,
       firstConf,
       r.ownGuess ?? '',
+      r.ownConfidence ?? '',
+      r.ownGuessChanges ?? 0,
       r.ownGuessCorrect ?? '',
       r.ownGuessTimeMs ?? '',
       r.aiStepTimeMs ?? '',
@@ -730,10 +757,14 @@ export function buildParticipantsCsv(
     'last_stage',
     'completed',
     'total_time_min',
+    'median_time_sec',
+    'attentionPassed',
+    'flag_failed_attention',
     'flag_very_fast',
     'flag_same_answer',
     'flag_short_session',
     'flag_long_session',
+    'purpleMostHelpful',
     'studyCasesAnswered',
     'balancedAccuracyPct',
     'rightAlertAccuracyPct',
@@ -763,10 +794,14 @@ export function buildParticipantsCsv(
       quality.lastStageLabel,
       p.stage === 'done' ? 'yes' : 'no',
       quality.totalTimeMin,
+      quality.medianTimeSec ?? '',
+      p.attentionPassed ?? '',
+      quality.flagFailedAttention,
       quality.flagVeryFast,
       quality.flagSameAnswer,
       quality.flagShortSession,
       quality.flagLongSession,
+      p.purpleMostHelpful ?? '',
       pStudy.length,
       pStudy.length > 0 ? acc.balancedAccuracyPct : '',
       acc.rightAlertAccuracyPct ?? '',
