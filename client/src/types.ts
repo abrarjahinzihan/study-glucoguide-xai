@@ -46,6 +46,8 @@ export interface ParticipantCasePayload {
   isFirstInBlock: boolean;
   canGoBack: boolean;
   savedOwnGuess?: 'yes' | 'no';
+  savedOwnConfidence?: 1 | 2 | 3 | 4 | 5;
+  savedOwnGuessChanges?: number;
   savedDecision?: 'agree' | 'disagree';
   savedConfidence?: 1 | 2 | 3 | 4 | 5;
 }
@@ -185,10 +187,12 @@ export interface DropOffStat {
 
 export interface ParticipantQuality {
   participantType: ParticipantType;
+  flagFailedAttention?: boolean;
   flagVeryFast: boolean;
   flagSameAnswer: boolean;
   flagShortSession: boolean;
   flagLongSession: boolean;
+  medianTimeSec?: number | null;
   flagReasons: string[];
   totalTimeMin: number;
   lastStageLabel: string;
@@ -219,6 +223,7 @@ export interface AdminParticipantSummary {
 export interface AdminOverview {
   storageMode: 'mongodb' | 'local-json';
   participantFilter?: ParticipantFilter;
+  realByGroup?: Record<'1' | '2' | '3', number>;
   caseCounts: {
     total: number;
     practice: number;
