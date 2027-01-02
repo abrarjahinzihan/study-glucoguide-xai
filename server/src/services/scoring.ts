@@ -215,10 +215,12 @@ export interface DropOffStat {
 
 export interface ParticipantQuality {
   participantType: ParticipantType;
+  flagFailedAttention: boolean;
   flagVeryFast: boolean;
   flagSameAnswer: boolean;
   flagShortSession: boolean;
   flagLongSession: boolean;
+  medianTimeSec: number | null;
   flagReasons: string[];
   totalTimeMin: number;
   lastStageLabel: string;
@@ -275,18 +277,24 @@ export function getStageLabel(p: Participant): string {
   }
 }
 
+function computeMedian(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
 export function computeParticipantQuality(
   p: Participant,
   pStudyResponses: CaseResponse[],
   mode: AnswerScoreMode = 'first'
 ): ParticipantQuality {
   const participantType = normalizeParticipantType(p);
-  const avgTimeMs =
-    pStudyResponses.length > 0
-      ? pStudyResponses.reduce((sum, r) => sum + r.timeTakenMs, 0) / pStudyResponses.length
-      : null;
+  const medianTimeMs = computeMedian(pStudyResponses.map((r) => r.timeTakenMs));
+  const medianTimeSec = medianTimeMs !== null ? Math.round((medianTimeMs / 1000) * 10) / 10 : null;
 
-  const flagVeryFast = avgTimeMs !== null && avgTimeMs < 3000;
+  const flagFailedAttention = p.attentionPassed === false;
+  const flagVeryFast = medianTimeMs !== null && medianTimeMs < 3000;
 
   let flagSameAnswer = false;
   if (pStudyResponses.length >= 15) {
@@ -302,17 +310,20 @@ export function computeParticipantQuality(
   const flagLongSession = durationMs > 90 * 60 * 1000;
 
   const flagReasons: string[] = [];
-  if (flagVeryFast) flagReasons.push('Very fast answers (avg < 3s/case)');
+  if (flagFailedAttention) flagReasons.push('Failed attention check (red line question)');
+  if (flagVeryFast) flagReasons.push('Too fast (median case time < 3s)');
   if (flagSameAnswer) flagReasons.push('Same answer on all 15 cases');
   if (flagShortSession) flagReasons.push('Very short session (< 5 min)');
   if (flagLongSession) flagReasons.push('Very long session (> 90 min)');
 
   return {
     participantType,
+    flagFailedAttention,
     flagVeryFast,
     flagSameAnswer,
     flagShortSession,
     flagLongSession,
+    medianTimeSec,
     flagReasons,
     totalTimeMin: Math.round((durationMs / 60000) * 10) / 10,
     lastStageLabel: getStageLabel(p),
