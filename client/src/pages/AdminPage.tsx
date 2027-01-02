@@ -37,7 +37,7 @@ import type {
 type Tab = 'overview' | 'participants' | 'cases' | 'import';
 
 const SAMPLE_CSV_HEADER = `case_id,is_practice,order_index,practice_version,patient_label,alert_time,risk_display,glucose_history,top_reasons,usual_days,badge_text,cannot_conclude,outcome,max_future_glucose,fair_study_case,researcher_note
-S-04,false,4,,Patient 02,17:20,about 30%,15:50=45|15:55=47|16:00=49|16:05=51|16:10=54|16:15=58|16:20=63|16:25=66|16:30=67|16:35=68|16:40=69|16:45=71|16:50=72|16:55=74|17:00=81|17:05=90|17:10=98|17:15=106|17:20=114,↑ Glucose rising fast (last 15 min)|↑ Glucose swings (last 30 min)|↓ Current level still low,Usually about 90 at 17:20.|Went above 180 on 3 of 9 days.,About 4 in 10 alerts right for this patient.,"Meals, insulin recorded. Sleep not recorded.",false_alarm,174,true,Exact PDF example (near miss)`;
+S-01,false,1,,Patient 26,21:30,about 65%,20:00=203|20:05=200|20:10=197|20:15=194|20:20=195|20:25=195|20:30=195|20:35=194|20:40=192|20:45=191|20:50=188|20:55=186|21:00=183|21:05=174|21:10=165|21:15=156|21:20=159|21:25=162|21:30=165,"↑ Current glucose level|↑ Glucose trend, last 15 min|↑ Glucose trend, last 30 min",Usually about 220 at 21:30.|Went above 180 in the next hour on 98 of 123 usual days.,About 7 in 10 alerts right for this patient.,"Recorded: insulin doses, steps, heart rate. Not recorded: sleep, meals.",right_alert,200,true,A01166 | HUPA0026P 2020-06-13 21:30 | glucose 165 | v1.3 correct.`;
 
 function formatOutcome(outcome: string) {
   if (outcome === 'right_alert') return 'Right alert';
@@ -498,12 +498,15 @@ export function AdminPage({
                 </div>
               </div>
               <div className="rounded-xl border border-[#dce4e6] bg-white p-4">
-                <div className="text-[12.5px] font-medium text-[#6d7d81]">Group balance</div>
+                <div className="text-[12.5px] font-medium text-[#6d7d81]">Group balance (Real)</div>
                 <div className="mt-1 text-lg font-bold text-[#1c2b2d]">
-                  G1: {overview.analytics.byGroup['1']} · G2: {overview.analytics.byGroup['2']} ·
-                  G3: {overview.analytics.byGroup['3']}
+                  G1: {overview.realByGroup?.['1'] ?? 0} · G2: {overview.realByGroup?.['2'] ?? 0} ·
+                  G3: {overview.realByGroup?.['3'] ?? 0}
                 </div>
-                <div className="mt-1 text-[12px] text-[#55676b]">Latin-square counterbalanced</div>
+                <div className="mt-1 text-[12px] text-[#55676b]">
+                  Filtered: G1 {overview.analytics.byGroup['1']} · G2{' '}
+                  {overview.analytics.byGroup['2']} · G3 {overview.analytics.byGroup['3']}
+                </div>
               </div>
               <div className="rounded-xl border border-[#dce4e6] bg-white p-4">
                 <div className="text-[12.5px] font-medium text-[#6d7d81]">Scored responses</div>
@@ -957,7 +960,7 @@ export function AdminPage({
                               <span className="text-[12px] text-[#6d7d81]">no</span>
                             )}
                           </td>
-                          <td className="py-3 pr-3">Group {p.group}</td>
+                          <td className="py-3 pr-3 font-semibold text-[#1c2b2d]">G{p.group}</td>
                           <td className="py-3 pr-3 text-[#47595d]">
                             {p.about?.role || '—'}
                             {p.about?.yearOfTraining && (
@@ -972,17 +975,36 @@ export function AdminPage({
                             {p.balancedAccuracyPct !== null ? `${p.balancedAccuracyPct}%` : '—'}
                           </td>
                           <td className="py-3 pr-3">
-                            {reasons.length > 0 ? (
-                              <span
-                                title={reasons.join(' | ')}
-                                className="inline-flex cursor-help items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
-                              >
-                                <AlertTriangle className="h-3 w-3" />
-                                {reasons.length === 1 ? '1 flag' : `${reasons.length} flags`}
-                              </span>
-                            ) : (
-                              <span className="text-[12px] text-[#6d7d81]">—</span>
-                            )}
+                            {(() => {
+                              const flags: string[] = [];
+                              if (p.quality?.flagFailedAttention) flags.push('Failed attention check');
+                              if (p.quality?.flagVeryFast) flags.push('Too fast (median < 3s)');
+                              if (p.quality?.flagSameAnswer) flags.push('Same answer on all 15');
+                              const tooltip = reasons.length > 0 ? reasons.join(' | ') : flags.join(' | ');
+                              return flags.length > 0 ? (
+                                <div className="flex flex-wrap gap-1" title={tooltip}>
+                                  {flags.map((label) => (
+                                    <span
+                                      key={label}
+                                      className="inline-flex cursor-help items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                                    >
+                                      <AlertTriangle className="h-3 w-3 shrink-0" />
+                                      {label}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : reasons.length > 0 ? (
+                                <span
+                                  title={tooltip}
+                                  className="inline-flex cursor-help items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                                >
+                                  <AlertTriangle className="h-3 w-3" />
+                                  {reasons.length === 1 ? '1 flag' : `${reasons.length} flags`}
+                                </span>
+                              ) : (
+                                <span className="text-[12px] text-[#6d7d81]">—</span>
+                              );
+                            })()}
                           </td>
                           <td className="py-3 pr-3">
                             {p.favouriteVersion ? `Version ${p.favouriteVersion}` : '—'}
@@ -1128,7 +1150,7 @@ export function AdminPage({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-[16px] font-bold text-[#1c2b2d]">
-                  Import prepared HUPA-UCM / v1.2 cases from CSV
+                  Import prepared HUPA-UCM / v1.3 cases from CSV
                 </h2>
                 <p className="mt-1 text-[13.5px] text-[#55676b]">
                   Upload or paste your merged CSV combining <code>alerts.csv</code>,{' '}
