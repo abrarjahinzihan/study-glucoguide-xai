@@ -78,6 +78,8 @@ export interface ParticipantCasePayload {
   isFirstInBlock: boolean;
   canGoBack: boolean;
   savedOwnGuess?: 'yes' | 'no';
+  savedOwnConfidence?: 1 | 2 | 3 | 4 | 5;
+  savedOwnGuessChanges?: number;
   savedDecision?: 'agree' | 'disagree';
   savedConfidence?: 1 | 2 | 3 | 4 | 5;
   showWhyPanel: boolean;
@@ -131,6 +133,11 @@ export interface Participant {
   rankA?: 1 | 2 | 3;
   rankB?: 1 | 2 | 3;
   rankC?: 1 | 2 | 3;
+  /** Attention check after Part 1 (red line = 180 mg/dL) */
+  attentionAnswer?: number;
+  attentionPassed?: boolean;
+  /** Optional question on final page about PURPLE screen */
+  purpleMostHelpful?: string;
   startedAt: string;
   completedAt?: string;
 }
@@ -152,6 +159,8 @@ export interface CaseResponse {
   blockNumber: 1 | 2 | 3 | null; // null for practice
   version: Version;
   ownGuess?: 'yes' | 'no';
+  ownConfidence?: 1 | 2 | 3 | 4 | 5;
+  ownGuessChanges?: number;
   ownGuessCorrect?: boolean;
   ownGuessTimeMs?: number;
   aiStepTimeMs?: number;
