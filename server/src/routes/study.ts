@@ -515,8 +515,17 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
   const p = await requireParticipant(req, res);
   if (!p) return;
 
-  const { caseId, decision, confidence, timeTakenMs, ownGuess, ownGuessTimeMs, aiStepTimeMs } =
-    req.body ?? {};
+  const {
+    caseId,
+    decision,
+    confidence,
+    timeTakenMs,
+    ownGuess,
+    ownConfidence,
+    ownGuessChanges,
+    ownGuessTimeMs,
+    aiStepTimeMs,
+  } = req.body ?? {};
   if (decision !== 'agree' && decision !== 'disagree') {
     res.status(400).json({ error: 'Decision must be "agree" or "disagree".' });
     return;
@@ -543,9 +552,17 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
     const existingList = await store.getResponses(p.participantId);
     const existing = existingList.find((r) => !r.isPractice && r.caseId === current.caseId);
 
-    // Step 1 own guess is locked after the first tap
+    // Step 1 own guess and confidence are locked once saved
     const lockedOwnGuess: 'yes' | 'no' | undefined =
       existing?.ownGuess ?? (ownGuess === 'yes' || ownGuess === 'no' ? ownGuess : undefined);
+    const parsedOwnConf = Number(ownConfidence);
+    const lockedOwnConfidence: (1 | 2 | 3 | 4 | 5) | undefined =
+      existing?.ownConfidence ??
+      (Number.isInteger(parsedOwnConf) && parsedOwnConf >= 1 && parsedOwnConf <= 5
+        ? (parsedOwnConf as 1 | 2 | 3 | 4 | 5)
+        : undefined);
+    const lockedOwnGuessChanges =
+      existing?.ownGuessChanges ?? Math.max(0, Math.round(Number(ownGuessChanges) || 0));
     const ownGuessCorrect =
       lockedOwnGuess !== undefined ? isOwnGuessCorrect(current.outcome, lockedOwnGuess) : undefined;
     const savedOwnGuessTimeMs = existing?.ownGuessTimeMs ?? (guessElapsed || undefined);
@@ -580,6 +597,8 @@ studyRouter.post('/answer', async (req: Request, res: Response) => {
       blockNumber: block,
       version,
       ownGuess: lockedOwnGuess,
+      ownConfidence: lockedOwnConfidence,
+      ownGuessChanges: lockedOwnGuessChanges,
       ownGuessCorrect,
       ownGuessTimeMs: savedOwnGuessTimeMs,
       aiStepTimeMs: savedAiStepTimeMs,
