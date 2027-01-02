@@ -94,7 +94,7 @@ function toParticipantCasePayload(
     totalInPhase,
     patientLabel: item.patientLabel,
     alertTime: item.alertTime,
-    riskDisplay: isLowRiskNoAlert ? 'No alert: low risk (under 10%)' : item.riskDisplay,
+    riskDisplay: item.riskDisplay,
     glucoseHistory: item.glucoseHistory,
     layoutKind: versionToLayoutKind(version),
     blockNumber,
