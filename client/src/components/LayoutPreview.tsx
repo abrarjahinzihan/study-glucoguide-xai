@@ -43,7 +43,7 @@ export function LayoutPreview({ layoutKind, size = 'md' }: LayoutPreviewProps) {
         >
           <span className="font-bold text-[#0c7c73]">Patient XX · 17:20</span>
           <span className="font-medium text-[#1f3033]">
-            Risk: <strong className="text-[#df5333]">about 30%</strong>
+            Risk: <strong className="text-[#df5333]">about 55%</strong>
           </span>
         </div>
 
@@ -108,7 +108,7 @@ export function LayoutPreview({ layoutKind, size = 'md' }: LayoutPreviewProps) {
                   }`}
                 >
                   <div className="font-bold text-[#1c2b2d]">Usual days</div>
-                  <div className="text-[#47595d]">Usually ~90 · 3/9 days &gt;180</div>
+                  <div className="text-[#47595d]">Usually ~110 · 4/12 days &gt;180</div>
                 </div>
                 <div
                   className={`rounded bg-[#eff4f4] ${
@@ -116,7 +116,7 @@ export function LayoutPreview({ layoutKind, size = 'md' }: LayoutPreviewProps) {
                   }`}
                 >
                   <div className="font-bold text-[#1c2b2d]">Track record</div>
-                  <div className="text-[#47595d]">4 in 10 alerts right</div>
+                  <div className="text-[#47595d]">About 6 in 10 alerts right</div>
                 </div>
                 <div
                   className={`rounded bg-[#eff4f4] ${
