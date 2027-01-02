@@ -145,6 +145,17 @@ export const store = {
     return num;
   },
 
+  async getRealParticipantCount(): Promise<number> {
+    if (getStorageMode() === 'mongodb') {
+      return ParticipantModel.countDocuments({
+        $or: [{ participantType: 'Real' }, { participantType: { $exists: false } }],
+      });
+    }
+    return readLocal().participants.filter(
+      (p) => !p.participantType || p.participantType === 'Real'
+    ).length;
+  },
+
   async createParticipant(participant: Participant): Promise<Participant> {
     if (getStorageMode() === 'mongodb') {
       const doc = await ParticipantModel.create(participant);
