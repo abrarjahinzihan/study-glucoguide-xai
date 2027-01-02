@@ -268,6 +268,8 @@ function StudyApp({
     confidence: 1 | 2 | 3 | 4 | 5;
     timeTakenMs: number;
     ownGuess?: 'yes' | 'no';
+    ownConfidence?: 1 | 2 | 3 | 4 | 5;
+    ownGuessChanges?: number;
     ownGuessTimeMs?: number;
     aiStepTimeMs?: number;
   }) => {
@@ -294,9 +296,7 @@ function StudyApp({
     trust: TrustScores;
     nasaTlx: NasaTlxScores;
     timeTakenMs: number;
-    ownGuess?: 'yes' | 'no';
-    ownGuessTimeMs?: number;
-    aiStepTimeMs?: number;
+    attentionAnswer?: number;
   }) => {
     setLoading(true);
     setError(null);
@@ -313,6 +313,7 @@ function StudyApp({
   const handleFinish = async (payload: {
     ranksByVersion: Record<'A' | 'B' | 'C', 1 | 2 | 3>;
     favouriteReason?: string;
+    purpleMostHelpful?: string;
   }) => {
     setLoading(true);
     setError(null);
