@@ -12,6 +12,7 @@ interface FinalPageProps {
   onFinish: (payload: {
     ranksByVersion: Record<Version, 1 | 2 | 3>;
     favouriteReason?: string;
+    purpleMostHelpful?: string;
   }) => void;
   onStartNew?: () => void;
   error?: string | null;
@@ -23,6 +24,13 @@ const RANK_LABELS: Record<1 | 2 | 3, string> = {
   3: '3 (Least helpful)',
 };
 
+const PURPLE_PART_OPTIONS = [
+  'Usual days',
+  'Track record',
+  'What the data cannot tell',
+  'None of them',
+] as const;
+
 export function FinalPage({
   participantId,
   isDone,
@@ -33,6 +41,7 @@ export function FinalPage({
 }: FinalPageProps) {
   const [ranks, setRanks] = useState<Partial<Record<Version, 1 | 2 | 3>>>({});
   const [reason, setReason] = useState('');
+  const [purpleMostHelpful, setPurpleMostHelpful] = useState('');
 
   if (isDone) {
     return (
@@ -166,6 +175,32 @@ export function FinalPage({
         </div>
 
         <div className="mt-6">
+          <p className="mb-2 text-[13.5px] font-semibold text-[#1c2b2d]">
+            In the PURPLE screen, which part helped you most? (optional)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {PURPLE_PART_OPTIONS.map((opt) => {
+              const active = purpleMostHelpful === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPurpleMostHelpful(active ? '' : opt)}
+                  className={`min-h-[38px] rounded-md border px-3.5 py-1.5 text-[13px] font-medium transition-all ${
+                    active
+                      ? 'border-[#0c7c73] bg-[#0c7c73] text-white'
+                      : 'border-[#c5d0d3] bg-white text-[#283a3d] hover:border-[#0c7c73] hover:text-[#0c7c73]'
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-6">
           <label
             htmlFor="fav-reason"
             className="mb-1.5 block text-[13.5px] font-semibold text-[#1c2b2d]"
@@ -204,6 +239,7 @@ export function FinalPage({
                   C: rC!,
                 },
                 favouriteReason: reason.trim() || undefined,
+                purpleMostHelpful: purpleMostHelpful || undefined,
               })
             }
             className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md px-6 py-2.5 text-[14.5px] font-semibold transition-all sm:w-auto ${
