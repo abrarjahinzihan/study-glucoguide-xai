@@ -46,7 +46,7 @@ export function WelcomePage({
             <Clock className="mb-2 h-4 w-4 text-[#0c7c73]" />
             <div className="text-[13.5px] font-semibold text-[#1c2b2d]">About 20 minutes</div>
             <p className="mt-1 text-[12.5px] text-[#55676b]">
-              About 20 minutes · 15 short cases in 3 parts of 5.
+              About 20 minutes · 15 short cases · confidential.
             </p>
           </div>
           <div className="rounded-lg bg-[#eff4f4] p-4">
@@ -85,9 +85,13 @@ export function WelcomePage({
                   workload ratings, and your layout rankings.
                 </li>
                 <li>
-                  You will sign in with Google only so that each person takes part once. Your email
-                  is not stored, and only the researchers can see who took part.
+                  You sign in with Google only so that each person takes part once. Your email is
+                  not stored and is never linked to your answers.
                 </li>
+                <li>
+                  Answers without any personal details may be shared publicly for research.
+                </li>
+                <li>This study was approved by [APPROVAL REFERENCE].</li>
                 <li>
                   This study is for research purposes only and not for clinical patient care.
                 </li>
